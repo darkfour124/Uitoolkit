@@ -2,7 +2,6 @@
 setlocal
 title uitoolkit - uninstall
 set "DEST=%APPDATA%\Adobe\CEP\extensions\com.uitoolkit.curves"
-if exist "%APPDATA%\Adobe\CEP\extensions\com.nothi.toolkit.curves" rmdir /s /q "%APPDATA%\Adobe\CEP\extensions\com.nothi.toolkit.curves" 2>nul
 tasklist /fi "imagename eq AfterFX.exe" 2>nul | find /i "AfterFX.exe" >nul
 if not errorlevel 1 (echo After Effects is open: close it first, then run Uninstall again. & echo. & pause & exit /b 1)
 if not exist "%DEST%" (echo uitoolkit is not installed here: nothing to remove. & echo. & pause & exit /b 0)

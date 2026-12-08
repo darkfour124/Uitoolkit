@@ -5,7 +5,6 @@ echo Installing uitoolkit...
 tasklist /fi "imagename eq AfterFX.exe" 2>nul | find /i "AfterFX.exe" >nul
 if not errorlevel 1 (echo After Effects is open: close it first, then run Install again. & echo. & pause & exit /b 1)
 set "DEST=%APPDATA%\Adobe\CEP\extensions\com.uitoolkit.curves"
-if exist "%APPDATA%\Adobe\CEP\extensions\com.nothi.toolkit.curves" rmdir /s /q "%APPDATA%\Adobe\CEP\extensions\com.nothi.toolkit.curves"
 for %%v in (9 10 11 12 13) do reg add "HKCU\Software\Adobe\CSXS.%%v" /v PlayerDebugMode /t REG_SZ /d 1 /f >nul
 if exist "%DEST%" rmdir /s /q "%DEST%"
 if not exist "%APPDATA%\uitoolkit" mkdir "%APPDATA%\uitoolkit"

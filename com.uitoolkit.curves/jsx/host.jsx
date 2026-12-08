@@ -1,4 +1,4 @@
-/*  Nothi Toolkit — After Effects side (ExtendScript, ES3).
+/*  uitoolkit — After Effects side (ExtendScript, ES3).
     Every public function returns a JSON string: { ok: true, ... } or { ok: false, error: "..." }.
     Each action is wrapped in its own undo group, so Ctrl/Cmd+Z undoes it in one step. */
 
@@ -841,13 +841,13 @@ function nt_extractAudio(index, from, to) {
   var src = l.source;
   from = Math.max(0, from || 0); to = (to && to > from) ? Math.min(to, src.duration) : src.duration;
   if (to - from < 0.05) return nt_err('This part is too short');
-  var base = Folder.temp.fsName + '/nothi_audio_' + src.id + '_' + Math.round(from * 1000) + '_' + Math.round(to * 1000);
+  var base = Folder.temp.fsName + '/uitoolkit_audio_' + src.id + '_' + Math.round(from * 1000) + '_' + Math.round(to * 1000);
   var cached = [new File(base + '.wav'), new File(base + '.aif')];
   for (var c = 0; c < cached.length; c++) if (cached[c].exists && cached[c].length > 1000) return nt_ok({ path: cached[c].fsName, from: from, cached: true });
   // No undo group here: rendering inside one makes After Effects warn "Undo group mismatch".
   var rq = app.project.renderQueue, saved = [], tmp = null, item = null, i, out = null, tpl = null;
   try {
-    tmp = app.project.items.addComp('Nothi audio (temp)', 64, 64, 1, to - from, 25);
+    tmp = app.project.items.addComp('uitoolkit audio (temp)', 64, 64, 1, to - from, 25);
     var t = tmp.layers.add(src); t.startTime = -from; t.enabled = false; t.audioEnabled = true;
     for (i = 1; i <= rq.numItems; i++) { saved.push(rq.item(i).render); try { rq.item(i).render = false; } catch (e0) {} }
     item = rq.items.add(tmp);
@@ -1014,7 +1014,7 @@ function nt_captions(items, o) {
         src.setValue(td);
         var ap = l.property('ADBE Transform Group').property('ADBE Anchor Point');
         try { var rc = l.sourceRectAtTime(a, false); ap.setValue([rc.left + rc.width / 2, rc.top + rc.height / 2]); } catch (eR) { ap.setValue([0, -fs * 0.35]); }
-        try { ap.expression = '// Nothi: keeps the caption centered\nvar r = sourceRectAtTime(time, false);\n[r.left + r.width / 2, r.top + r.height / 2]'; } catch (eX) {}
+        try { ap.expression = '// uitoolkit: keeps the caption centered\nvar r = sourceRectAtTime(time, false);\n[r.left + r.width / 2, r.top + r.height / 2]'; } catch (eX) {}
         // bottom captions: a bit higher in a vertical comp (out of the app buttons of TikTok, Reels, Shorts)
         l.property('ADBE Transform Group').property('ADBE Position').setValue([w / 2, o.pos === 'center' ? h / 2 : (h > w ? h * 0.7 : h * 0.82)]);
         l.inPoint = a; l.outPoint = b;
@@ -1470,8 +1470,8 @@ function nt_layersSave(comp) {
 // ── rebuilding
 function nt_presetFolder(ctx) {
   if (ctx.folder) return ctx.folder;
-  for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'Nothi presets') { ctx.folder = it; return it; } }
-  ctx.folder = app.project.items.addFolder('Nothi presets'); return ctx.folder;
+  for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'uitoolkit presets') { ctx.folder = it; return it; } }
+  ctx.folder = app.project.items.addFolder('uitoolkit presets'); return ctx.folder;
 }
 function nt_srcItem(src, ctx) {
   if (src.comp) return nt_buildComp(src.comp, ctx);
@@ -1627,7 +1627,7 @@ function nt_applySel(L, data, t, fit) {
 // what it added is selected, and After Effects' own "Save Animation Preset" window opens.
 function nt_menuId(names) { for (var i = 0; i < names.length; i++) { try { var id = app.findMenuCommandId(names[i]); if (id) return id; } catch (e) {} } return 0; }
 function nt_cleanTemp() {
-  for (var i = app.project.numItems; i >= 1; i--) { var it = app.project.item(i); try { if (it instanceof CompItem && /^Nothi preset \(temp\)/.test(it.name)) it.remove(); } catch (e) {} }
+  for (var i = app.project.numItems; i >= 1; i--) { var it = app.project.item(i); try { if (it instanceof CompItem && /^uitoolkit preset \(temp\)/.test(it.name)) it.remove(); } catch (e) {} }
 }
 function nt_selectChanged(L) { // for older presets: select effects, text animators, masks and animated properties
   var walk = function (g) {
@@ -1640,12 +1640,12 @@ function nt_selectChanged(L) { // for older presets: select effects, text animat
   };
   walk(L);
 }
-// where the panel's After Effects presets go: Documents/Adobe/After Effects 20xx/User Presets/Nothi Toolkit
+// where the panel's After Effects presets go: Documents/Adobe/After Effects 20xx/User Presets/uitoolkit
 function nt_aePresetDir() {
   var v = parseInt(app.version, 10), year = v <= 18 ? v + 2003 : v + 2000;
   var base = new Folder(Folder.myDocuments.fsName + '/Adobe/After Effects ' + year);
   if (!base.exists) { var all = new Folder(Folder.myDocuments.fsName + '/Adobe').getFiles('After Effects *'); for (var i = 0; i < all.length; i++) if (all[i] instanceof Folder && all[i].name.indexOf(String(year)) >= 0) base = all[i]; }
-  var d = new Folder(base.fsName + '/User Presets/Nothi Toolkit');
+  var d = new Folder(base.fsName + '/User Presets/uitoolkit');
   if (!d.exists) d.create();
   return d;
 }
@@ -1660,7 +1660,7 @@ function nt_presetToAE(data, name) {
   var prev = nt_comp();
   try { nt_cleanTemp(); } catch (e0) {}
   var id = nt_menuId(['Save Animation Preset...', 'Save Animation Preset…', "Enregistrer l'animation prédéfinie...", 'Enregistrer l’animation prédéfinie...', "Enregistrer l'animation prédéfinie…", 'Enregistrer l’animation prédéfinie…', 'Animationsvorgabe speichern...', 'Guardar ajuste preestablecido de animación...', 'Salva predefinito animazione...']);
-  var tmp = app.project.items.addComp('Nothi preset (temp) - ' + (name || 'preset'), 1920, 1080, 1, 10, 30), L;
+  var tmp = app.project.items.addComp('uitoolkit preset (temp) - ' + (name || 'preset'), 1920, 1080, 1, 10, 30), L;
   var k = data.layerKind;
   if (k === 'text') L = tmp.layers.addText(data.kind === 'layer' ? '' : 'Text');
   else if (k === 'shape') L = tmp.layers.addShape();
@@ -1690,8 +1690,8 @@ function nt_importImage(path) {
     var folder = null, i;
     if (!item) for (i = app.project.numItems; i >= 1; i--) { var it0 = app.project.item(i); try { if (it0 instanceof FootageItem && it0.file && it0.file.fsName === f.fsName) { item = it0; break; } } catch (eI3) {} }
     if (!item || !item.width) return nt_err('IMPORT_FAIL');
-    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'Nothi pastes') { folder = it; break; } }
-    if (!folder) folder = app.project.items.addFolder('Nothi pastes');
+    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'uitoolkit pastes') { folder = it; break; } }
+    if (!folder) folder = app.project.items.addFolder('uitoolkit pastes');
     try { item.parentFolder = folder; } catch (e0) {}
     var sel = comp.selectedLayers, ref = sel.length ? sel[0] : null;
     var l = comp.layers.add(item);
@@ -1714,8 +1714,8 @@ function nt_importMedia(path) {
   app.beginUndoGroup('uitoolkit: Import from link');
   try {
     var item = app.project.importFile(new ImportOptions(f)), folder = null, i;
-    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'Nothi downloads') { folder = it; break; } }
-    if (!folder) folder = app.project.items.addFolder('Nothi downloads');
+    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'uitoolkit downloads') { folder = it; break; } }
+    if (!folder) folder = app.project.items.addFolder('uitoolkit downloads');
     try { item.parentFolder = folder; } catch (e0) {}
     var comp = nt_comp(), made = false;
     if (!comp) {
@@ -1769,17 +1769,17 @@ function nt_deadGrab() {
   try {
     if (typeof CompItem.prototype.saveFrameToPng !== 'function') { var probe = app.project.items.addComp('x', 4, 4, 1, 1, 25); var has = typeof probe.saveFrameToPng === 'function'; probe.remove(); if (!has) return nt_err('NO_GRAB'); }
   } catch (e0) { return nt_err('NO_GRAB'); }
-  var dir = new Folder(Folder.temp.fsName + '/nothi_frames_' + comp.id + '_' + l.index + '_' + (new Date().getTime()));
+  var dir = new Folder(Folder.temp.fsName + '/uitoolkit_frames_' + comp.id + '_' + l.index + '_' + (new Date().getTime()));
   dir.create();
   app.beginUndoGroup('uitoolkit: check frames');
   try {
-    folder = app.project.items.addFolder('Nothi (temp)');
-    big = app.project.items.addComp('Nothi frames (temp)', comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate);
+    folder = app.project.items.addFolder('uitoolkit (temp)');
+    big = app.project.items.addComp('uitoolkit frames (temp)', comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate);
     big.parentFolder = folder;
     l.copyToComp(big);
     var c = big.layer(1); c.enabled = true; try { c.trackMatteType = TrackMatteType.NO_TRACK_MATTE; } catch (e1) {}
     var w = Math.max(16, Math.round(comp.width / 4)), h = Math.max(16, Math.round(comp.height / 4));
-    small = app.project.items.addComp('Nothi frames small (temp)', w, h, 1, comp.duration, comp.frameRate);
+    small = app.project.items.addComp('uitoolkit frames small (temp)', w, h, 1, comp.duration, comp.frameRate);
     small.parentFolder = folder;
     var sl = small.layers.add(big);
     sl.property('ADBE Transform Group').property('ADBE Scale').setValue([100 * w / comp.width, 100 * h / comp.height]);
@@ -1810,12 +1810,12 @@ function nt_deadRender() {
   var fd = comp.frameDuration, a = Math.max(0, l.inPoint), b = Math.min(l.outPoint, comp.duration), n = Math.round((b - a) / fd);
   if (n < 3) return nt_err('This part is too short');
   if (n > 9000) return nt_err('CLIP_TOO_LONG');
-  var dir = new Folder(Folder.temp.fsName + '/nothi_frames_' + comp.id + '_' + l.index + '_' + (new Date().getTime()));
+  var dir = new Folder(Folder.temp.fsName + '/uitoolkit_frames_' + comp.id + '_' + l.index + '_' + (new Date().getTime()));
   dir.create();
   // No undo group here: rendering inside one makes After Effects warn "Undo group mismatch".
   var rq = app.project.renderQueue, saved = [], tmp = null, item = null, i, tpl = null, why = '';
   try {
-    tmp = app.project.items.addComp('Nothi frames (temp)', comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate);
+    tmp = app.project.items.addComp('uitoolkit frames (temp)', comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate);
     l.copyToComp(tmp);
     var c = tmp.layer(1); c.enabled = true; try { c.trackMatteType = TrackMatteType.NO_TRACK_MATTE; } catch (e0) {}
     for (i = 1; i <= rq.numItems; i++) { saved.push(rq.item(i).render); try { rq.item(i).render = false; } catch (e1) {} }
@@ -1930,8 +1930,8 @@ function nt_deadFix(index, name, start, n, bad, mode) {
 // Elastic: the value overshoots and settles like a spring. Bounce: it hits the end value and bounces back,
 // like a ball on the floor. Jelly: squash and stretch. The "appear" styles first add the keyframes (pop, drop,
 // slide, spin), then the bounce. Several bounces stack on the same layer: each one has its own sliders
-// ("Nothi Bounce · …", "Nothi Bounce 2 · …") and the expression runs them one after the other.
-var NT_BX = '// Nothi Bounce';
+// ("uitoolkit Bounce · …", "uitoolkit Bounce 2 · …") and the expression runs them one after the other.
+var NT_BX = '// uitoolkit Bounce';
 var NT_BKEY = 'var n = 0;\n  if (numKeys > 0) { n = nearestKey(time).index; if (key(n).time > time) n--; }\n';
 var NT_BFN = {
   elastic: 'function nb_elastic(value, P) {\n  var amp = effect(P + "Amplitude")("Slider") / 1000, freq = effect(P + "Frequency")("Slider"), decay = effect(P + "Decay")("Slider");\n  ' + NT_BKEY +
@@ -1961,26 +1961,26 @@ function nt_bParse(p) {
   if (ex.indexOf(NT_BX) !== 0) return null;
   var calls = [], re = /r = nb_(\w+)\(r, "([^"]*)"\);/g, m;
   while ((m = re.exec(ex))) if (NT_BFN[m[1]]) calls.push({ kind: m[1], P: m[2] });
-  if (!calls.length) { // made by 3.0: one bounce, sliders "Nothi Bounce · …"
+  if (!calls.length) { // made by 3.0: one bounce, sliders "uitoolkit Bounce · …"
     var first = ex.split('\n')[0];
-    calls.push({ kind: /bounce$/.test(first) ? 'bounce' : /jelly$/.test(first) ? 'jelly' : 'elastic', P: 'Nothi Bounce · ' });
+    calls.push({ kind: /bounce$/.test(first) ? 'bounce' : /jelly$/.test(first) ? 'jelly' : 'elastic', P: 'uitoolkit Bounce · ' });
   }
   return calls;
 }
 function nt_bNext(L) { // the slider prefix of the next bounce on this layer
   var fx = L.property('ADBE Effect Parade'), top = 0, m;
-  for (var i = 1; i <= fx.numProperties; i++) { m = /^Nothi Bounce(?: (\d+))? · /.exec(fx.property(i).name); if (m) top = Math.max(top, m[1] ? Number(m[1]) : 1); }
-  return top ? 'Nothi Bounce ' + (top + 1) + ' · ' : 'Nothi Bounce · ';
+  for (var i = 1; i <= fx.numProperties; i++) { m = /^uitoolkit Bounce(?: (\d+))? · /.exec(fx.property(i).name); if (m) top = Math.max(top, m[1] ? Number(m[1]) : 1); }
+  return top ? 'uitoolkit Bounce ' + (top + 1) + ' · ' : 'uitoolkit Bounce · ';
 }
 function nt_bSlider(L, P, name, v) {
   var fx = L.property('ADBE Effect Parade'), s = fx.addProperty('ADBE Slider Control');
   s.name = P + name; s.property(1).setValue(v);
 }
-function nt_bClear(L) { // every Nothi bounce of a layer (expressions and sliders); keyframes stay
+function nt_bClear(L) { // every uitoolkit bounce of a layer (expressions and sliders); keyframes stay
   var n = 0;
   var walk = function (g) { for (var i = 1; i <= g.numProperties; i++) { var p = g.property(i); if (p.propertyType === PropertyType.PROPERTY) { try { if (p.canSetExpression && p.expression.indexOf(NT_BX) === 0) { p.expression = ''; n++; } } catch (e) {} } else walk(p); } };
   walk(L.property('ADBE Transform Group'));
-  var fx = L.property('ADBE Effect Parade'); for (var k = fx.numProperties; k >= 1; k--) if (/^Nothi Bounce(?: \d+)? · /.test(fx.property(k).name)) fx.property(k).remove();
+  var fx = L.property('ADBE Effect Parade'); for (var k = fx.numProperties; k >= 1; k--) if (/^uitoolkit Bounce(?: \d+)? · /.test(fx.property(k).name)) fx.property(k).remove();
   return n;
 }
 function nt_bounce(o) {
@@ -2067,8 +2067,8 @@ function nt_maskApply(o) {
     try { item.mainSource.conformFrameRate = o.fps; } catch (e1) {}
     try { item.pixelAspect = o.pa || 1; } catch (e2) {}
     var folder = null, i;
-    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'Nothi masks') { folder = it; break; } }
-    if (!folder) folder = app.project.items.addFolder('Nothi masks');
+    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'uitoolkit masks') { folder = it; break; } }
+    if (!folder) folder = app.project.items.addFolder('uitoolkit masks');
     try { item.parentFolder = folder; item.name = L.name + ' · mask'; } catch (e3) {}
     var lk = L.locked; L.locked = false;
     var target = L;
@@ -2167,14 +2167,14 @@ function nt_renderImport(path) {
   try {
     var item = app.project.importFile(new ImportOptions(new File(path)));
     var folder = null, i;
-    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'Nothi renders') { folder = it; break; } }
-    if (!folder) folder = app.project.items.addFolder('Nothi renders');
+    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'uitoolkit renders') { folder = it; break; } }
+    if (!folder) folder = app.project.items.addFolder('uitoolkit renders');
     item.parentFolder = folder;
     return nt_ok({ name: item.name });
   } catch (e) { return nt_err(String(e.message || e)); }
 }
 function nt_pickFolder(start) {
-  var f = start && new Folder(start).exists ? new Folder(start).selectDlg('Nothi Toolkit · Where to save the renders') : Folder.selectDialog('Nothi Toolkit · Where to save the renders');
+  var f = start && new Folder(start).exists ? new Folder(start).selectDlg('uitoolkit · Where to save the renders') : Folder.selectDialog('uitoolkit · Where to save the renders');
   return f ? nt_ok({ path: f.fsName }) : nt_err('CANCELLED');
 }
 
@@ -2198,8 +2198,8 @@ function nt_voiceApply(o) {
   return nt_run('Voice isolation', function (comp) {
     var L = nt_L(comp, o.index); if (!L) return nt_err('VOICE_SELECT');
     var folder = null, i;
-    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'Nothi voice') { folder = it; break; } }
-    if (!folder) folder = app.project.items.addFolder('Nothi voice');
+    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'uitoolkit voice') { folder = it; break; } }
+    if (!folder) folder = app.project.items.addFolder('uitoolkit voice');
     var add = function (file, label, tag) {
       var item = app.project.importFile(new ImportOptions(new File(file)));
       try { item.parentFolder = folder; item.name = o.name + ' · ' + label; } catch (e0) {}
@@ -2210,7 +2210,7 @@ function nt_voiceApply(o) {
       return nl;
     };
     var lk = L.locked; L.locked = false;
-    var rest = add(o.rest, 'background', 'Nothi background'), voice = add(o.voice, 'voice', 'Nothi voice');
+    var rest = add(o.rest, 'background', 'uitoolkit background'), voice = add(o.voice, 'voice', 'uitoolkit voice');
     var part = o.s !== undefined && (o.s > L.inPoint + 0.01 || o.e < L.outPoint - 0.01);
     if (!part) { try { L.audioEnabled = false; } catch (e1) {} }
     else { // only a part: the clip's own sound goes silent during that part (hold keyframes), it stays everywhere else
@@ -2233,7 +2233,7 @@ function nt_voiceLevels(o) {
   try {
     var n = 0;
     for (var i = 1; i <= comp.numLayers; i++) {
-      var L = comp.layer(i), tag = L.comment, db = tag === 'Nothi voice' ? o.voiceDb : tag === 'Nothi background' ? o.restDb : null;
+      var L = comp.layer(i), tag = L.comment, db = tag === 'uitoolkit voice' ? o.voiceDb : tag === 'uitoolkit background' ? o.restDb : null;
       if (db === null || db === undefined) continue;
       var lv = L.property('ADBE Audio Group') && L.property('ADBE Audio Group').property('ADBE Audio Levels');
       if (!lv) continue;
@@ -2268,13 +2268,13 @@ function nt_fluidApply(o) {
     var item = app.project.importFile(new ImportOptions(new File(o.file)));
     try { item.pixelAspect = L.source.pixelAspect || 1; } catch (e0) {}
     var folder = null, i;
-    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'Nothi fluid') { folder = it; break; } }
-    if (!folder) folder = app.project.items.addFolder('Nothi fluid');
+    for (i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === 'uitoolkit fluid') { folder = it; break; } }
+    if (!folder) folder = app.project.items.addFolder('uitoolkit fluid');
     var tag = o.mode === 'blur' ? 'motion blur' : o.mode === 'slow' ? 'slow motion' : 'fluid';
     try { item.parentFolder = folder; item.name = L.name + ' · ' + tag; } catch (e1) {}
     var lk = L.locked; L.locked = false;
     var N = comp.layers.add(item);
-    N.moveBefore(L); N.name = L.name + ' · ' + tag; N.comment = 'Nothi fluid';
+    N.moveBefore(L); N.name = L.name + ' · ' + tag; N.comment = 'uitoolkit fluid';
     var start = L.startTime + o.a * L.stretch / 100;
     if (o.mode === 'slow') { N.startTime = start; N.inPoint = start; N.outPoint = start + item.duration; }
     else {
@@ -2324,7 +2324,7 @@ function nt_folder(name) {
   return app.project.items.addFolder(name);
 }
 function nt_pickImage() {
-  var f = File.openDialog('Nothi Toolkit · Choose an image', $.os.indexOf('Windows') >= 0 ? 'Images:*.png;*.jpg;*.jpeg;*.webp;*.gif;*.tif;*.tiff;*.psd' : function (x) { return x instanceof Folder || /\.(png|jpe?g|webp|gif|tiff?|psd)$/i.test(x.name); });
+  var f = File.openDialog('uitoolkit · Choose an image', $.os.indexOf('Windows') >= 0 ? 'Images:*.png;*.jpg;*.jpeg;*.webp;*.gif;*.tif;*.tiff;*.psd' : function (x) { return x instanceof Folder || /\.(png|jpe?g|webp|gif|tiff?|psd)$/i.test(x.name); });
   return f ? nt_ok({ path: f.fsName }) : nt_err('CANCELLED');
 }
 
@@ -2341,7 +2341,7 @@ function nt_upApply(o) {
   return nt_run('Upscale', function (comp) {
     var L = nt_L(comp, o.index); if (!L) return nt_err('UP_SELECT');
     var item = app.project.importFile(new ImportOptions(new File(o.file)));
-    try { item.parentFolder = nt_folder('Nothi upscale'); item.name = L.name + ' · x' + o.scale; } catch (e0) {}
+    try { item.parentFolder = nt_folder('uitoolkit upscale'); item.name = L.name + ' · x' + o.scale; } catch (e0) {}
     try { item.pixelAspect = L.source.pixelAspect || 1; } catch (e1) {}
     var lk = L.locked; L.locked = false;
     var N = comp.layers.add(item); N.moveBefore(L); N.name = L.name + ' · x' + o.scale;
@@ -2416,7 +2416,7 @@ function nt_faceApply(o) {
     } else {
       if (o.kind === 'image') {
         var item = app.project.importFile(new ImportOptions(new File(o.image)));
-        try { item.parentFolder = nt_folder('Nothi face'); } catch (e1) {}
+        try { item.parentFolder = nt_folder('uitoolkit face'); } catch (e1) {}
         E = comp.layers.add(item);
       } else {
         E = comp.layers.addText(o.text);
@@ -2463,9 +2463,9 @@ function nt_colorApply(o) {
   return nt_run('Color match', function (comp) {
     var L = nt_L(comp, o.index); if (!L) return nt_err('COLOR_SELECT');
     var fxs = L.property('ADBE Effect Parade'), ex = null, vb = null, i;
-    for (i = 1; i <= fxs.numProperties; i++) { var f = fxs.property(i); if (f.name === 'Nothi color match') ex = f; else if (f.name === 'Nothi color match · saturation') vb = f; }
-    if (!ex) { ex = fxs.addProperty('ADBE Exposure2'); ex.name = 'Nothi color match'; }
-    if (!vb) { vb = fxs.addProperty('ADBE Vibrance'); vb.name = 'Nothi color match · saturation'; }
+    for (i = 1; i <= fxs.numProperties; i++) { var f = fxs.property(i); if (f.name === 'uitoolkit color match') ex = f; else if (f.name === 'uitoolkit color match · saturation') vb = f; }
+    if (!ex) { ex = fxs.addProperty('ADBE Exposure2'); ex.name = 'uitoolkit color match'; }
+    if (!vb) { vb = fxs.addProperty('ADBE Vibrance'); vb.name = 'uitoolkit color match · saturation'; }
     var p = nt_oneD(ex);
     if (p.length < 14) return nt_err('COLOR_FX');
     p[0].setValue(2); // individual channels
@@ -2506,8 +2506,8 @@ function nt_cmStart(o) {
   nt_cmEnd();
   var src = L.source, n = o.times.length, cw = o.cw || 160, ch = Math.max(16, Math.round(cw * src.height / src.width / 2) * 2);
   var fps = src.frameRate || comp.frameRate || 25;
-  var C = app.project.items.addComp('Nothi color match (test)', cw * n, ch, 1, 1, fps);
-  try { C.parentFolder = nt_folder('Nothi Labs'); } catch (e0) {}
+  var C = app.project.items.addComp('uitoolkit color match (test)', cw * n, ch, 1, 1, fps);
+  try { C.parentFolder = nt_folder('uitoolkit Labs'); } catch (e0) {}
   for (var k = 0; k < n; k++) {
     var F = C.layers.add(src); F.startTime = -o.times[k];
     F.property('ADBE Transform Group').property('ADBE Scale').setValue([cw / src.width * 100, ch / src.height * 100]);
@@ -2532,15 +2532,15 @@ function nt_cmEnd() {
   if (NT_CM) { try { NT_CM.comp.remove(); } catch (e) {} NT_CM = null; }
   return nt_ok({});
 }
-// o: { index, set: [[index, value]…] }: Lumetri Color on the layer itself ("Nothi color match"), the older
+// o: { index, set: [[index, value]…] }: Lumetri Color on the layer itself ("uitoolkit color match"), the older
 // Exposure + Vibrance of the toolkit taken off
 function nt_cmApply(o) {
   return nt_run('Color match', function (comp) {
     var L = nt_L(comp, o.index); if (!L) return nt_err('COLOR_SELECT');
     var fxs = L.property('ADBE Effect Parade'), fx = null, i;
-    for (i = fxs.numProperties; i >= 1; i--) { var f = fxs.property(i); if ((f.name === 'Nothi color match' || f.name === 'Nothi color match · saturation') && f.matchName !== 'ADBE Lumetri') f.remove(); }
-    for (i = 1; i <= fxs.numProperties; i++) if (fxs.property(i).name === 'Nothi color match') fx = fxs.property(i);
-    if (!fx) { fx = fxs.addProperty('ADBE Lumetri'); fx.name = 'Nothi color match'; }
+    for (i = fxs.numProperties; i >= 1; i--) { var f = fxs.property(i); if ((f.name === 'uitoolkit color match' || f.name === 'uitoolkit color match · saturation') && f.matchName !== 'ADBE Lumetri') f.remove(); }
+    for (i = 1; i <= fxs.numProperties; i++) if (fxs.property(i).name === 'uitoolkit color match') fx = fxs.property(i);
+    if (!fx) { fx = fxs.addProperty('ADBE Lumetri'); fx.name = 'uitoolkit color match'; }
     nt_cmSet(fx, o.set);
     return nt_ok({ name: L.name });
   });
@@ -2619,9 +2619,9 @@ nt_voiceInfo = function (o) { return nt_infoWhole(nt_voiceInfo30, o); };
 // ───────────────────────── mask: soft edges (a blur on the matte, in pixels of the comp)
 function nt_softMatte(M, px) {
   var fxs = M.property('ADBE Effect Parade'), fx = null, i;
-  for (i = 1; i <= fxs.numProperties; i++) if (fxs.property(i).name === 'Nothi soft edges') { fx = fxs.property(i); break; }
+  for (i = 1; i <= fxs.numProperties; i++) if (fxs.property(i).name === 'uitoolkit soft edges') { fx = fxs.property(i); break; }
   if (!(px > 0)) { if (fx) fx.remove(); return; }
-  if (!fx) { fx = fxs.addProperty('ADBE Gaussian Blur 2'); fx.name = 'Nothi soft edges'; }
+  if (!fx) { fx = fxs.addProperty('ADBE Gaussian Blur 2'); fx.name = 'uitoolkit soft edges'; }
   try { fx.property('ADBE Gaussian Blur 2-0001').setValue(px); } catch (e0) { try { fx.property(1).setValue(px); } catch (e1) {} }
   try { fx.property('ADBE Gaussian Blur 2-0003').setValue(1); } catch (e2) {} // repeat edge pixels
 }
@@ -2667,7 +2667,7 @@ function nt_capNewText(comp, text) {
   src.setValue(td);
   var ap = l.property('ADBE Transform Group').property('ADBE Anchor Point');
   try { var rc = l.sourceRectAtTime(comp.time, false); ap.setValue([rc.left + rc.width / 2, rc.top + rc.height / 2]); } catch (eR) {}
-  try { ap.expression = '// Nothi: keeps the caption centered\nvar r = sourceRectAtTime(time, false);\n[r.left + r.width / 2, r.top + r.height / 2]'; } catch (eX) {}
+  try { ap.expression = '// uitoolkit: keeps the caption centered\nvar r = sourceRectAtTime(time, false);\n[r.left + r.width / 2, r.top + r.height / 2]'; } catch (eX) {}
   l.property('ADBE Transform Group').property('ADBE Position').setValue([w / 2, h > w ? h * 0.7 : h * 0.82]);
   return l;
 }
@@ -2750,7 +2750,7 @@ function nt_captions(items, o) {
 
 // ───────────────────────── TEXT ANIMATIONS: one text animator per part (position, scale, rotation, opacity, blur),
 // an Expression Selector that runs the ease, and sliders in Effect Controls: "<name> · Progress" (two keyframes:
-// move them to change the timing), "Stagger", "Speed" (loops). Everything is named "Nothi …" to be found again.
+// move them to change the timing), "Stagger", "Speed" (loops). Everything is named "uitoolkit …" to be found again.
 var NT_TA_BASED = { 2: 2, 3: 3, 4: 4 }; // characters excluding spaces, words, lines
 function nt_taSlider(L, name, v) {
   var fx = L.property('ADBE Effect Parade').addProperty('ADBE Slider Control');
@@ -2759,7 +2759,7 @@ function nt_taSlider(L, name, v) {
 function nt_taPrefix(L, name) {
   var fxs = L.property('ADBE Effect Parade'), n = 1, used = true;
   while (used) {
-    var P = 'Nothi ' + name + (n > 1 ? ' ' + n : '') + ' · ';
+    var P = 'uitoolkit ' + name + (n > 1 ? ' ' + n : '') + ' · ';
     used = false;
     for (var i = 1; i <= fxs.numProperties; i++) if (fxs.property(i).name.indexOf(P) === 0) { used = true; break; }
     if (!used) return P;
@@ -2768,8 +2768,8 @@ function nt_taPrefix(L, name) {
 }
 function nt_taClear(L) {
   var n = 0, i, an = L.property('ADBE Text Properties').property('ADBE Text Animators'), fxs = L.property('ADBE Effect Parade');
-  for (i = an.numProperties; i >= 1; i--) if (an.property(i).name.indexOf('Nothi ') === 0) { an.property(i).remove(); n++; }
-  for (i = fxs.numProperties; i >= 1; i--) if (fxs.property(i).name.indexOf('Nothi ') === 0 && fxs.property(i).matchName === 'ADBE Slider Control') { fxs.property(i).remove(); n++; }
+  for (i = an.numProperties; i >= 1; i--) if (an.property(i).name.indexOf('uitoolkit ') === 0) { an.property(i).remove(); n++; }
+  for (i = fxs.numProperties; i >= 1; i--) if (fxs.property(i).name.indexOf('uitoolkit ') === 0 && fxs.property(i).matchName === 'ADBE Slider Control') { fxs.property(i).remove(); n++; }
   return n;
 }
 function nt_textAnim(o) {
@@ -3033,7 +3033,7 @@ function nt_reframe(o) {
 function nt_typeOn(L, tw) {
   try {
     var anims = L.property('ADBE Text Properties').property('ADBE Text Animators');
-    var an = anims.addProperty('ADBE Text Animator'); an.name = 'Nothi typewriter';
+    var an = anims.addProperty('ADBE Text Animator'); an.name = 'uitoolkit typewriter';
     var props = an.property('ADBE Text Animator Properties'); props.addProperty('ADBE Text Opacity').setValue(0);
     var sel = an.property('ADBE Text Selectors').addProperty('ADBE Text Selector');
     var adv = sel.property('ADBE Text Range Advanced');
@@ -3200,6 +3200,17 @@ function nt_ffxSource() {
 //  2) the same frame saved as a PNG (a.frameFile) and imported for a moment
 //  3) a text layer   4) a shape layer
 // Its frames are saved as f0.png, f1.png… and the temporary composition (and the imported frame) are removed.
+function nt_keySpan(group, keys) {
+  for (var i = 1; i <= group.numProperties; i++) {
+    var p = group.property(i);
+    if (!p || p.matchName === 'ADBE Time Remapping') { continue; } // our own keys that freeze the frame
+    try {
+      if (p.propertyType === PropertyType.PROPERTY) {
+        if (p.numKeys > 0) { keys.a = Math.min(keys.a, p.keyTime(1)); keys.b = Math.max(keys.b, p.keyTime(p.numKeys)); }
+      } else { nt_keySpan(p, keys); }
+    } catch (e) {}
+  }
+}
 function nt_ffxPreview(a) {
   var comp = null, W = a.w || 320, H = a.h || 180, dur = a.dur || 3, n = a.count || 8, i, k, ok = false, layer = null, saved = 0, res, f, src = null, sc, tr, ft = null, ff, via = '', why = '', step = '', tt = a.t || 0;
   try {
@@ -3274,8 +3285,24 @@ function nt_ffxPreview(a) {
         }
         if (!ok) { res = nt_err('PRESET_FAILED'); }
         else {
-          for (i = 0; i < n; i++) { comp.saveFrameToPng((dur * i) / n, new File(a.dir + '/f' + i + '.png')); saved++; }
-          res = nt_ok({ frames: saved, via: via, why: why });
+          // keyframes decide the preview: none = one picture, otherwise the stretch from the first key to the last
+          var keys = { a: 1e9, b: -1e9 }, span = 0, t0 = 0;
+          nt_keySpan(layer, keys);
+          if (keys.b > keys.a) {
+            t0 = Math.max(0, keys.a); span = Math.min(keys.b, t0 + 8) - t0;
+          }
+          if (span > 0) {
+            n = Math.max(6, Math.min(16, Math.round(span * 12)));
+            if (t0 + span + 0.1 > comp.duration) { comp.duration = t0 + span + 0.1; try { layer.outPoint = comp.duration; } catch (eD) {} }
+          } else { n = 1; }
+          for (i = 0; i < n; i++) {
+            var out = new File(a.dir + '/f' + i + '.png'); comp.saveFrameToPng(n > 1 ? t0 + (span * i) / (n - 1) : 0, out);
+            // the PNG is written in the background: wait for it before the composition is removed
+            for (k = 0; k < 160 && !(out.exists && out.length > 0); k++) { $.sleep(50); }
+            if (!(out.exists && out.length > 0)) { break; }
+            saved++;
+          }
+          res = nt_ok({ frames: saved, via: via, why: why, step: n > 1 ? Math.round((span * 1000) / (n - 1)) : 0 });
         }
       }
     }

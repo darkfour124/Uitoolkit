@@ -1,0 +1,57 @@
+/* Time per project: counts while the panel is open and the project is being worked on. */
+(function () {
+  'use strict';
+  const cep = window.__adobe_cep__;
+  if (!cep || typeof require !== 'function') return;
+  const fs = require('fs'), path = require('path');
+  const dir = path.join(process.env.APPDATA || path.join(process.env.HOME, 'Library', 'Application Support'), 'uitoolkit');
+  const file = path.join(dir, 'time.json');
+  const IDLE = 5 * 60e3; // pause after 5 minutes without changes
+  const load = () => {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
+    catch (e) { return e.code === 'ENOENT' ? { last: 0, projects: {} } : null; } // never overwrite a file that cannot be read
+  };
+  const save = (d) => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(d)); } catch (e) { /* next tick */ } };
+  const fmt = (ms) => { const m = Math.floor(ms / 60e3); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+
+  const btn = document.createElement('button');
+  btn.style.cssText = 'flex:none;color:inherit;font:inherit;font-variant-numeric:tabular-nums';
+  btn.textContent = '⏱ 0:00';
+  document.getElementById('status').appendChild(btn);
+
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:28px;max-height:60%;overflow:auto;z-index:60;padding:10px;border-radius:12px;background:#151518;border:1px solid #333;color:#eee;font-size:11px';
+  box.hidden = true;
+  document.body.appendChild(box);
+  const list = () => {
+    const d = load(); box.textContent = '';
+    const rows = d ? Object.entries(d.projects).sort((a, b) => b[1] - a[1]) : [];
+    (rows.length ? rows : [['No time yet', 0]]).forEach(([name, ms]) => {
+      const r = document.createElement('div'), n = document.createElement('span'), t = document.createElement('b');
+      r.style.cssText = 'display:flex;gap:8px;padding:3px 0';
+      n.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      n.textContent = path.basename(name); n.title = name; t.textContent = fmt(ms);
+      r.append(n, t); box.appendChild(r);
+    });
+  };
+  btn.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) list(); });
+
+  // project path, then a mark that changes when you work
+  const ASK = "(function(){try{var p=app.project,c=p.activeItem,s=[p.revision];if(c&&c.time!==undefined){s.push(c.id,c.time,c.selectedLayers.length);}return (p.file?p.file.fsName:'Unsaved project')+'\\n'+s.join(',');}catch(e){return '';}})()";
+  let mark = '', changed = Date.now();
+  setInterval(() => cep.evalScript(ASK, (res) => {
+    const [name, m] = String(res || '').split('\n');
+    if (!m) return;
+    const now = Date.now();
+    if (m !== mark) { mark = m; changed = now; }
+    const d = load();
+    if (!d) return;
+    const idle = now - changed > IDLE;
+    // "last" is shared, so two open panels never count the same seconds twice
+    const add = Math.max(0, Math.min(now - d.last, 10e3));
+    if (!idle) d.projects[name] = (d.projects[name] || 0) + add;
+    d.last = now; save(d);
+    btn.textContent = `${idle ? '⏸' : '⏱'} ${fmt(d.projects[name] || 0)}`;
+    btn.title = `${path.basename(name)} · click: all projects`;
+  }), 5000);
+})();

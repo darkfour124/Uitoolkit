@@ -1,17 +1,17 @@
-/* Nothi Toolkit — compact panel (CEP). Also runs in a plain browser in preview mode (actions are simulated). */
+/* uitoolkit — compact panel (CEP). Also runs in a plain browser in preview mode (actions are simulated). */
 (() => {
   'use strict';
 
   // ───────────────────────── host bridge & storage
   const CEP = !!window.__adobe_cep__;
   const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent);
-  // Nothi Labs, where the toolkit lives. Fallback addresses are tried in order if the main one doesn't answer.
-  const SITES = ['https://nothilabs.com', 'https://www.nothilabs.com', 'https://nothi-labs.pages.dev'];
+  // uitoolkit Labs, where the toolkit lives. Fallback addresses are tried in order if the main one doesn't answer.
+  const SITES = ['https://github.com/darkfour124/Uitoolkit'];
   let SITE = SITES[0];
   const VERSION = '3.5.1';
   const HOST_V = 21; // the version of jsx/host.jsx this panel needs (After Effects keeps the old script until it is restarted)
   const LEGACY = false;
-  const PPRO = false; // Nothi Toolkit for After Effects (the same code runs the Premiere Pro panel with PPRO = true)
+  const PPRO = false; // uitoolkit for After Effects (the same code runs the Premiere Pro panel with PPRO = true)
   const host0 = (fn, ...args) => new Promise((resolve) => {
     if (!CEP) return setTimeout(() => resolve(MOCK(fn, args)), 60);
     window.__adobe_cep__.evalScript(`${fn}(${args.map((a) => JSON.stringify(a)).join(',')})`, (res) => {
@@ -96,18 +96,18 @@
     try { const t = fs.statSync(SFILE).mtimeMs; if (!force && sCache && t === sTime) return; sCache = JSON.parse(fs.readFileSync(SFILE, 'utf8')); sTime = t; return; } catch { /* no file yet */ }
     if (!sCache) { // first launch with the file: settings of older versions come along
       sCache = {};
-      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf('nothi-tk2-') === 0) { try { sCache[k.slice(10)] = JSON.parse(localStorage.getItem(k)); } catch { /* skip */ } } } } catch { /* none */ }
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf('uitoolkit-tk2-') === 0) { try { sCache[k.slice(10)] = JSON.parse(localStorage.getItem(k)); } catch { /* skip */ } } } } catch { /* none */ }
     }
   }
   function sWrite() { try { const fs = require('fs'); fs.writeFileSync(SFILE + '.tmp', JSON.stringify(sCache)); fs.renameSync(SFILE + '.tmp', SFILE); sTime = fs.statSync(SFILE).mtimeMs; } catch { /* read-only disk */ } }
   const store = {
     get(k, d) {
       if (SFILE) { sLoad(); return sCache && sCache[k] !== undefined && sCache[k] !== null ? JSON.parse(JSON.stringify(sCache[k])) : d; }
-      try { const v = localStorage.getItem('nothi-tk2-' + k); return v ? JSON.parse(v) : d; } catch { return d; }
+      try { const v = localStorage.getItem('uitoolkit-tk2-' + k); return v ? JSON.parse(v) : d; } catch { return d; }
     },
     set(k, v) {
       if (SFILE) { sLoad(); sCache[k] = v; sWrite(); return; }
-      try { localStorage.setItem('nothi-tk2-' + k, JSON.stringify(v)); } catch { /* ignore */ }
+      try { localStorage.setItem('uitoolkit-tk2-' + k, JSON.stringify(v)); } catch { /* ignore */ }
     },
   };
   // ───────────────────────── languages: the panel is written in English; other languages come from lang/xx.json
@@ -197,7 +197,7 @@
     CANT_CREATE: 'Select a layer to apply it to: this kind of layer can’t be created from a preset',
     RELIGHT_SELECT: 'Select the layer to light: a video, an image, a text or a precomp', RELIGHT_GONE: 'This light is no longer in the comp: click refresh', NO_GRAB: 'After Effects couldn’t render the frame here (After Effects 2022 or newer is needed)',
     UP_SELECT: 'Select a video or an image layer (a file, not a precomp)', FACE_SELECT: 'Select a video layer with a face (a video file, not a precomp)', FACE_OTHER: 'Select the video, then Ctrl-click (Cmd on Mac) the layer that should follow the face',
-    FACE_NONE: 'No face was found in this part of the clip', COLOR_SELECT: 'Select the video or image layer to color (a file, not a precomp)', COLOR_FX: 'Lumetri Color couldn’t be added to this layer', LUMETRI_NAMES: 'Lumetri Color’s settings weren’t found (After Effects in another language?): send Nothi Labs › ai › lumetri-controls.json to nothicontact@gmail.com',
+    FACE_NONE: 'No face was found in this part of the clip', COLOR_SELECT: 'Select the video or image layer to color (a file, not a precomp)', COLOR_FX: 'Lumetri Color couldn’t be added to this layer', LUMETRI_NAMES: 'Lumetri Color’s settings weren’t found (After Effects in another language?): send uitoolkit › ai › lumetri-controls.json to GitHub',
     FLUID_SELECT: 'Select a video layer (a video file, not a precomp or an image)', WA_OUTSIDE: 'The work area doesn’t cover this layer: move the work area (B and N) over it, or turn off “Only the work area”',
     RENDER_UNSAVED: 'Save the project once first (File › Save): the render uses the saved file', RENDER_SAVE: 'The project couldn’t be saved: save it yourself, then render again',
     RENDER_NO_AERENDER: 'aerender wasn’t found next to After Effects: repair After Effects in Creative Cloud, or use the Render Queue', RENDER_FAIL: 'The render stopped', RENDER_NO_TEMPLATE: 'This After Effects has no output template to render with',
@@ -529,9 +529,9 @@
   const aliveFile = (w) => SFILE && require('path').join(require('path').dirname(SFILE), (PPRO ? 'premiere-window-' : 'window-') + w + '.alive');
   function isAlive(w) {
     if (w === WIN) return true;
-    try { const t = SFILE ? Number(require('fs').readFileSync(aliveFile(w), 'utf8')) : Number(localStorage.getItem('nothi-alive-' + w)); return Date.now() - t < 9000; } catch { return false; }
+    try { const t = SFILE ? Number(require('fs').readFileSync(aliveFile(w), 'utf8')) : Number(localStorage.getItem('uitoolkit-alive-' + w)); return Date.now() - t < 9000; } catch { return false; }
   }
-  function beat_() { try { if (SFILE) require('fs').writeFileSync(aliveFile(WIN), String(Date.now())); else localStorage.setItem('nothi-alive-' + WIN, String(Date.now())); } catch { /* ignore */ } }
+  function beat_() { try { if (SFILE) require('fs').writeFileSync(aliveFile(WIN), String(Date.now())); else localStorage.setItem('uitoolkit-alive-' + WIN, String(Date.now())); } catch { /* ignore */ } }
   function myKeys() { return ['curves', 'organize', 'presets']; }
   function classicTabs() { return WIN === 'main'; }
   TABS_ALL.push(['presets', 'Presets', 'Animation presets (.ffx) from a folder, with previews']);
@@ -606,8 +606,8 @@
     });
   }
   function openWin(w) {
-    if (CEP) { try { window.__adobe_cep__.requestOpenExtension('com.nothi.toolkit.' + w, ''); } catch { /* old CEP */ } }
-    else window.open(location.pathname + '?noguide&win=' + w, 'nothi-' + w, 'width=340,height=420');
+    if (CEP) { try { window.__adobe_cep__.requestOpenExtension('com.uitoolkit.toolkit.' + w, ''); } catch { /* old CEP */ } }
+    else window.open(location.pathname + '?noguide&win=' + w, 'uitoolkit-' + w, 'width=340,height=420');
   }
   function moveTab(k, drop) {
     const L = layout();
@@ -1456,7 +1456,7 @@
   function resetAll() {
     try { if (SFILE) { const c = store.get('cvBg', null); if (c) { const path = nreq('path'), fs = nreq('fs'); try { fs.unlinkSync(path.join(path.dirname(SFILE), 'bg', c.name)); } catch { /* gone */ } } } } catch { /* no bg */ }
     if (SFILE) { sCache = {}; sWrite(); }
-    try { Object.keys(localStorage).filter((k) => k.indexOf('nothi-tk2-') === 0).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+    try { Object.keys(localStorage).filter((k) => k.indexOf('uitoolkit-tk2-') === 0).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
     location.reload();
   }
   // ── color picker of the panel: a square, a hue bar, a hex field, swatches and a cp_pipette
@@ -1956,7 +1956,7 @@
   function ffmpegRead(file, from, to) {
     const bin = binPath('ffmpeg'); if (!bin) return Promise.reject(new Error('no converter'));
     const path = nreq('path'), os = nreq('os'), fs = nreq('fs');
-    const out = path.join(os.tmpdir(), `nothi_snd_${Date.now()}.wav`);
+    const out = path.join(os.tmpdir(), `uitoolkit_snd_${Date.now()}.wav`);
     const args = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-ss', String(from)];
     if (to > from) args.push('-t', String(to - from));
     args.push('-i', file, '-vn', '-sn', '-dn', '-ac', '1', '-ar', '44100', '-c:a', 'pcm_s16le', '-y', out);
@@ -2243,7 +2243,7 @@
     const fs = nreq('fs'), urlm = nreq('url');
     return new Promise((resolve, reject) => {
       const go = (u, hops) => {
-        const req = httpsGet(u, { 'User-Agent': `NothiToolkit/${VERSION}` }, (res) => {
+        const req = httpsGet(u, { 'User-Agent': `uitoolkit/${VERSION}` }, (res) => {
           if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
             res.resume(); if (hops > 8) return reject(new Error('Too many redirects'));
             return go(urlm.resolve(u, res.headers.location), hops + 1);
@@ -2273,7 +2273,7 @@
   // (error EACCES) usually doesn't block them.
   function downloadSys(url, dest, onProgress, job, expect) {
     const fs = nreq('fs'), cp = nreq('child_process'), tmp = dest + '.' + Date.now().toString(36) + '.part';
-    const ua = `NothiToolkit/${VERSION}`;
+    const ua = `uitoolkit/${VERSION}`;
     const tries = IS_MAC ? [['/usr/bin/curl', ['-L', '--fail', '-sS', '--retry', '2', '--connect-timeout', '20', '--speed-time', '60', '--speed-limit', '2000', '-A', ua, '-o', tmp, url]]]
       : [[(process.env.SystemRoot || 'C:\\Windows') + '\\System32\\curl.exe', ['-L', '--fail', '-sS', '--retry', '2', '--connect-timeout', '20', '--speed-time', '60', '--speed-limit', '2000', '--ssl-no-revoke', '-A', ua, '-o', tmp, url]],
         ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -UserAgent '${ua}' -Uri '${url.replace(/'/g, "''")}' -OutFile '${tmp.replace(/'/g, "''")}'`]]];
@@ -2307,7 +2307,7 @@
   }
   // The speech model comes from Hugging Face; some networks block it (schools, offices, some countries),
   // so a mirror on GitHub and hf-mirror.com are tried next. All fail: the folder opens with the link to get it by hand.
-  const MODEL_URLS = (f) => [`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${f}`, `https://github.com/Nothigra/Nothi/releases/download/models/${f}`, `https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/${f}`];
+  const MODEL_URLS = (f) => [`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${f}`, `https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/${f}`];
   // a model downloaded by hand in the browser lands in Downloads: the panel takes it from there
   function modelFromDownloads(M) {
     const fs = nreq('fs'), path = nreq('path'), os = nreq('os');
@@ -2333,7 +2333,7 @@
       try { await downloadSys(urls[i], modelPath(), prog, job, M.mb * 1.048576e6); if (modelReady()) return; } catch (e) { if (e.message === 'CANCELLED') throw e; }
     }
     openDir(dataDir());
-    openURL(`https://github.com/Nothigra/Nothi/releases/download/models/${M.file}`);
+    openURL();
     const blocked = last && /EACCES|EPERM/.test(last.message);
     const err = new Error(`Couldn’t download the speech model (${last ? last.message.replace(/^No connection \(|\)$/g, '') : 'no connection'})${blocked ? '. A firewall or antivirus is blocking After Effects from the internet' : ''}. Your browser is downloading ${M.file} now: when it’s done, click again (the panel finds it in Downloads)`);
     err.manual = true; throw err;
@@ -2371,7 +2371,7 @@
   let whisperCompat = store.get('whisperCompat', false);
   function whisperBin() {
     const bin = (whisperCompat && binPath('whisper-cli-compat')) || binPath('whisper-cli');
-    if (!bin) throw new Error('The transcription program is missing. Reinstall Nothi Toolkit');
+    if (!bin) throw new Error('The transcription program is missing. Reinstall uitoolkit');
     return bin;
   }
   const ILLEGAL = [3221225501, -1073741795, 132]; // 0xC000001D on Windows, 128 + SIGILL elsewhere
@@ -2521,7 +2521,7 @@
         capBusy('Reading the sound…', null);
         const got = await loadAudio(info, (t) => capBusy(t, null), { from: srcFrom, to: srcTo });
         const wav = await toWav(got.audio, Math.max(0, srcFrom - got.off), Math.min(srcTo - got.off, got.audio.duration));
-        const tmp = path.join(capTmpDir(), `nothi_cap_${Date.now()}`);
+        const tmp = path.join(capTmpDir(), `uitoolkit_cap_${Date.now()}`);
         fs.writeFileSync(tmp + '.wav', wav);
         const threads = String(Math.max(2, Math.min(8, (os.cpus() || []).length - 1)));
         const base = ['-m', modelPath(), '-f', tmp + '.wav', '-l', capState.lang, '-of', tmp, '-pp', '-t', threads, ...(capState.model === 'base' ? [] : ['-bs', '5', '-bo', '5', '-mc', '0'])];
@@ -2748,7 +2748,7 @@
   function exportPresets() {
     if (!NODE) return status('Exported (preview)', 'done');
     const fs = nreq('fs'), path = nreq('path'), L = loadLib(), list = pFolder ? [findItem(pFolder).it] : L.items;
-    const f = path.join(downloadsDir(), `Nothi presets ${stamp()}.json`);
+    const f = path.join(downloadsDir(), `uitoolkit presets ${stamp()}.json`);
     fs.writeFileSync(f, JSON.stringify({ nothiPresets: 1, version: VERSION, items: list }));
     status(`${plural(list.length, 'item')} exported · ${f}`, 'done'); openDir(path.dirname(f));
   }
@@ -2761,7 +2761,7 @@
           const id = uid(), dest = path.join(libDir('presets-ffx'), id + '.ffx'); fs.copyFileSync(f, dest);
           pList().unshift({ type: 'preset', id, kind: 'ffx', name: path.basename(f, ext).slice(0, 40), info: 'After Effects preset', file: dest }); n++;
         } else if (ext === '.json') {
-          const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (!j || !Array.isArray(j.items)) throw new Error('not a Nothi file');
+          const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (!j || !Array.isArray(j.items)) throw new Error('not a uitoolkit file');
           const fresh = (it) => ({ ...it, id: uid(), ...(it.type === 'folder' ? { items: (it.items || []).map(fresh) } : {}) });
           const folder = { type: 'folder', id: uid(), name: path.basename(f, ext).slice(0, 40), items: j.items.flatMap((it) => (it.type === 'folder' ? (it.items || []) : [it])).map(fresh) };
           loadLib().items.unshift(folder); n += folder.items.length;
@@ -2769,11 +2769,11 @@
       } catch { bad++; }
     });
     saveLib(); render();
-    status(n ? `${plural(n, 'preset')} imported${bad ? ` · ${bad} file(s) not read (.ffx and Nothi .json only)` : ''}` : 'Nothing imported: choose .ffx presets or a Nothi .json export', n ? 'done' : 'err');
+    status(n ? `${plural(n, 'preset')} imported${bad ? ` · ${bad} file(s) not read (.ffx and uitoolkit .json only)` : ''}` : 'Nothing imported: choose .ffx presets or a uitoolkit .json export', n ? 'done' : 'err');
   }
   function pickImport() {
     if (!NODE || !window.cep || !window.cep.fs) return status('Import works in After Effects', 'err');
-    const r = window.cep.fs.showOpenDialog(true, false, 'Presets to import (.ffx, or a Nothi .json export)', '', ['ffx', 'json']);
+    const r = window.cep.fs.showOpenDialog(true, false, 'Presets to import (.ffx, or a uitoolkit .json export)', '', ['ffx', 'json']);
     const list = ((r && r.data) || []).map((f) => (/^file:/i.test(f) ? decodeURIComponent(f.replace(/^file:\/\/(localhost)?/i, '')) : f)).map((f) => (IS_MAC ? f : f.replace(/^\/([A-Za-z]:)/, '$1')));
     if (list.length) importFiles(list);
   }
@@ -2826,7 +2826,7 @@
     nameNew({ type: 'preset', id: uid(), kind: 'sel', name: '', info, data: r.data }, n === 1 ? r.names[0] : `${r.layer} look`);
   }
   // After Effects only writes .ffx files through its own Save window: a small helper fills that window
-  // with the file name and confirms it at once, so it's saved straight into User Presets › Nothi Toolkit.
+  // with the file name and confirms it at once, so it's saved straight into User Presets › uitoolkit.
   async function presetToAE(p, el) {
     remember('preset:ae');
     if (p.kind === 'layers') { flash(el, false); return status(ERR.LAYERS_NOT_FFX, 'err'); }
@@ -2836,10 +2836,10 @@
     status('Saving in After Effects…');
     const r = await host('nt_presetToAE', p.data, p.name);
     if (!r.ok) { flash(el, false); return status(ERR[r.error] || r.error, 'err'); }
-    if (r.manual) { flash(el, false); return status('Everything is selected in the comp “Nothi preset (temp)”: use Animation › Save Animation Preset, then delete that comp', 'err'); }
+    if (r.manual) { flash(el, false); return status('Everything is selected in the comp “uitoolkit preset (temp)”: use Animation › Save Animation Preset, then delete that comp', 'err'); }
     const ok = !NODE || nreq('fs').existsSync(where.path);
     flash(el, true);
-    status(ok ? `“${p.name}” is in After Effects · Effects & Presets › User Presets › Nothi Toolkit (☰ › Refresh List)` : 'Saved where you chose in the window · Effects & Presets › ☰ › Refresh List', 'done');
+    status(ok ? `“${p.name}” is in After Effects · Effects & Presets › User Presets › uitoolkit (☰ › Refresh List)` : 'Saved where you chose in the window · Effects & Presets › ☰ › Refresh List', 'done');
   }
   function autoSave(file) {
     const cp = nreq('child_process'), path = nreq('path'), fs = nreq('fs');
@@ -2929,7 +2929,7 @@ Remove-Item -LiteralPath $MyInvocation.MyCommand.Path
     const r = await host('nt_aePresetFolder');
     if (!r.ok) return status(ERR[r.error] || r.error, 'err');
     if (NODE) { const cp = nreq('child_process'); if (IS_MAC) cp.execFile('open', [r.dir], () => {}); else cp.execFile('explorer.exe', [r.dir], () => {}); }
-    status('Opened the folder of your After Effects presets · Nothi presets stay in the panel', 'done');
+    status('Opened the folder of your After Effects presets · uitoolkit presets stay in the panel', 'done');
   }
   // inline name field at the top of the list (Enter saves, Escape cancels)
   function nameNew(item, suggestion) {
@@ -3009,10 +3009,10 @@ Remove-Item -LiteralPath $MyInvocation.MyCommand.Path
       const list = q ? allPresets().filter((it) => (it.name + ' ' + (it.info || '') + ' ' + (it.folder || '')).toLowerCase().includes(q)) : pList();
       const row = (it) => it.type === 'folder'
         ? `<div class="pi2 folder" data-id="${it.id}" data-type="folder" title="${esc(it.name)} · Click to open. Double-click the name to rename. Drag presets onto it to move them in">${ICON.folder}<span class="nm">${esc(it.name)}</span><span class="sub">${it.items.length}</span><i class="x" title="Delete">${ICON.x}</i></div>`
-        : `<div class="pi2" data-id="${it.id}" data-type="preset" title="${esc(it.name)} · Click to apply it to the selected layers${it.kind === 'layer' ? ' (or create it if nothing is selected)' : ''}. Double-click the name to rename. Drag to move. AE: save it in After Effects">${ICON[pkind(it.kind).i]}${thumbOf(it) ? `<img class="pth" src="${thumbOf(it)}" alt="">` : ''}<span class="nm">${esc(it.name)}</span><span class="sub">${it.kind === 'sel' ? '' : esc(pkind(it.kind).n) + (it.info ? ' · ' : '')}${it.info ? esc(it.info) : ''}</span><i class="ae${it.kind === 'layers' || it.kind === 'ffx' ? ' off' : ''}" title="${it.kind === 'layers' ? 'After Effects · A comp or layers can’t become an After Effects preset (.ffx only holds effects and animation). Click the preset to add it to any comp, in any project' : 'Save in After Effects · Saved straight into User Presets › Nothi Toolkit, in the Effects &amp; Presets panel'}">AE</i><i class="x" title="Delete">${ICON.x}</i></div>`;
+        : `<div class="pi2" data-id="${it.id}" data-type="preset" title="${esc(it.name)} · Click to apply it to the selected layers${it.kind === 'layer' ? ' (or create it if nothing is selected)' : ''}. Double-click the name to rename. Drag to move. AE: save it in After Effects">${ICON[pkind(it.kind).i]}${thumbOf(it) ? `<img class="pth" src="${thumbOf(it)}" alt="">` : ''}<span class="nm">${esc(it.name)}</span><span class="sub">${it.kind === 'sel' ? '' : esc(pkind(it.kind).n) + (it.info ? ' · ' : '')}${it.info ? esc(it.info) : ''}</span><i class="ae${it.kind === 'layers' || it.kind === 'ffx' ? ' off' : ''}" title="${it.kind === 'layers' ? 'After Effects · A comp or layers can’t become an After Effects preset (.ffx only holds effects and animation). Click the preset to add it to any comp, in any project' : 'Save in After Effects · Saved straight into User Presets › uitoolkit, in the Effects &amp; Presets panel'}">AE</i><i class="x" title="Delete">${ICON.x}</i></div>`;
       v.innerHTML = `<div class="row psearch"><label class="psq">${ICON.search}<input class="in" id="pQ" placeholder="Search your presets" value="${esc(pQuery)}" spellcheck="false"></label><div class="seg pv" id="pView"><button data-pv="list" class="${pView === 'list' ? 'on' : ''}" title="List">${ICON.listv}</button><button data-pv="grid" class="${pView === 'grid' ? 'on' : ''}" title="Thumbnails">${ICON.gridv}</button></div></div>
         <div class="row ptop"><nav class="crumbs"><span class="crumb ${folder ? '' : 'on'}" data-to="">${ICON.presets}Presets</span>${folder ? `<span class="sep2">›</span><span class="crumb on">${esc(folder.name)}</span>` : ''}</nav>
-          <div class="ptools"><button class="ib" id="pImp" title="Import · .ffx presets from After Effects, or a Nothi export (.json). You can also drop the files on the list">${ICON.download}</button><button class="ib" id="pExp" title="Export · Your presets (or this folder) in one .json file, to share or keep">${ICON.upload}</button><button class="ib" id="pDir" title="Open the folder · Where the presets saved in After Effects go (User Presets › Nothi Toolkit)">${ICON.folder}</button>${folder ? '' : `<button class="ib" id="pNewF" title="New folder · Then drag presets onto it">${ICON.folderPlus}</button>`}</div><button class="b main needs-comp" id="pSave" title="Save preset · Select in the timeline what to keep (effects, a text animator, properties…), or select only layers to keep them whole (precomps with everything inside), then click">${ICON.plus}<span class="lbl">Save</span></button></div>
+          <div class="ptools"><button class="ib" id="pImp" title="Import · .ffx presets from After Effects, or a uitoolkit export (.json). You can also drop the files on the list">${ICON.download}</button><button class="ib" id="pExp" title="Export · Your presets (or this folder) in one .json file, to share or keep">${ICON.upload}</button><button class="ib" id="pDir" title="Open the folder · Where the presets saved in After Effects go (User Presets › uitoolkit)">${ICON.folder}</button>${folder ? '' : `<button class="ib" id="pNewF" title="New folder · Then drag presets onto it">${ICON.folderPlus}</button>`}</div><button class="b main needs-comp" id="pSave" title="Save preset · Select in the timeline what to keep (effects, a text animator, properties…), or select only layers to keep them whole (precomps with everything inside), then click">${ICON.plus}<span class="lbl">Save</span></button></div>
         <div class="plist" id="pList">${list.length ? list.map(row).join('') : `<div class="pempty">${folder ? 'Empty folder. Drag presets here, or open it and click Save.' : '<b>No presets yet</b>In the timeline, select what to keep: effects, a text animator, properties with their keyframes… or whole layers and precomps. Then click <b>Save</b>. Click a preset to apply it, <b>AE</b> to save it in After Effects too.'}</div>`}</div>`;
       $('#pSave', v).addEventListener('click', (e) => startSave(e.currentTarget));
       const pl = $('#pList', v); pl.classList.toggle('grid-v', pView === 'grid');
@@ -3022,7 +3022,7 @@ Remove-Item -LiteralPath $MyInvocation.MyCommand.Path
       $('#pExp', v).addEventListener('click', exportPresets);
       pl.addEventListener('dragover', (e) => { e.preventDefault(); pl.classList.add('drop-files'); });
       pl.addEventListener('dragleave', () => pl.classList.remove('drop-files'));
-      pl.addEventListener('drop', (e) => { e.preventDefault(); pl.classList.remove('drop-files'); const fl = [...((e.dataTransfer && e.dataTransfer.files) || [])].map((f) => f.path).filter(Boolean); if (fl.length) importFiles(fl); else status('Drop .ffx presets or a Nothi .json export here', 'err'); });
+      pl.addEventListener('drop', (e) => { e.preventDefault(); pl.classList.remove('drop-files'); const fl = [...((e.dataTransfer && e.dataTransfer.files) || [])].map((f) => f.path).filter(Boolean); if (fl.length) importFiles(fl); else status('Drop .ffx presets or a uitoolkit .json export here', 'err'); });
       $('#pDir', v).addEventListener('click', openPresetFolder);
       $('#pNewF', v)?.addEventListener('click', () => nameNew({ type: 'folder', id: uid(), name: '' }, `Folder ${L.items.filter((x) => x.type === 'folder').length + 1}`));
       $$('.crumb[data-to]', v).forEach((c) => c.addEventListener('click', () => { pFolder = null; render(); }));
@@ -3044,7 +3044,7 @@ Remove-Item -LiteralPath $MyInvocation.MyCommand.Path
   };
 
   Presets.options = function (btn) {
-    openPop(btn, `<div class="ph cap">Applying</div>${opt('fit', 'Fit the animation to the layer', pState.fit, 'The keyframes keep their place and their curves, stretched or squeezed to the length of the layer they go on. Off: they start at the playhead, at their own speed')}<hr><div class="ph cap">Library</div>${opt('copyMedia', 'Keep a copy of the media', pState.copyMedia, 'Saved layers and precomps keep their videos, images and sounds in the Nothi Labs folder: they still work when the project or the files are gone (up to 4 GB a preset)')}`, (p2) => bindOpts(p2, pState, () => store.set('presetsOpt', pState)));
+    openPop(btn, `<div class="ph cap">Applying</div>${opt('fit', 'Fit the animation to the layer', pState.fit, 'The keyframes keep their place and their curves, stretched or squeezed to the length of the layer they go on. Off: they start at the playhead, at their own speed')}<hr><div class="ph cap">Library</div>${opt('copyMedia', 'Keep a copy of the media', pState.copyMedia, 'Saved layers and precomps keep their videos, images and sounds in the uitoolkit folder: they still work when the project or the files are gone (up to 4 GB a preset)')}`, (p2) => bindOpts(p2, pState, () => store.set('presetsOpt', pState)));
   };
 
   // ═════════════ PASTE IMAGE: copy an image anywhere (Google: right-click › Copy image), click, it's in the comp
@@ -3152,7 +3152,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
 
   // ═════════════ FROM A LINK: paste a TikTok, YouTube, Instagram, Pinterest, X… link, the video lands in the comp
   // The download is done by yt-dlp (free and open source, github.com/yt-dlp/yt-dlp). It isn't shipped in the zip:
-  // it's fetched the first time into the Nothi Labs folder and updated once a day, since those sites change often.
+  // it's fetched the first time into the uitoolkit folder and updated once a day, since those sites change often.
   // The panel's FFmpeg joins picture and sound into an MP4 After Effects can read (H.264 first).
   const lnk = store.get('link', { audio: false }); if (lnk.fix === undefined) lnk.fix = true;
   let linkBusy = false;
@@ -3204,7 +3204,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     return why ? `The download failed · ${why.replace(/^ERROR:\s*(\[[^\]]*\]\s*)?/, '').slice(0, 160)}` : 'The download failed';
   }
   // YouTube needs a JavaScript program next to the downloader now (Deno, free and open source, deno.com): fetched
-  // once into the Nothi Labs folder the first time a YouTube link is imported
+  // once into the uitoolkit folder the first time a YouTube link is imported
   const denoPath = () => nreq('path').join(nlDir('tools'), IS_MAC ? 'deno' : 'deno.exe');
   async function ensureDeno() {
     const fs = nreq('fs'), path = nreq('path'), bin = denoPath();
@@ -3242,7 +3242,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     if (!info.w || !info.h) return file; // no picture (sound only, image)
     const STD = [[23.976, '24000/1001'], [24, '24'], [25, '25'], [29.97, '30000/1001'], [30, '30'], [50, '50'], [59.94, '60000/1001'], [60, '60']];
     const want = info.fps > 0 ? info.fps : 30, [fps, rate] = STD.reduce((a, b) => (Math.abs(b[0] - want) < Math.abs(a[0] - want) ? b : a), STD[4]);
-    const base = file.replace(/\.[^.\\/]+$/, ''), tmp = `${base}_nothi_tmp.mp4`, tmpMov = `${base}_nothi_tmp.mov`;
+    const base = file.replace(/\.[^.\\/]+$/, ''), tmp = `${base}_uitoolkit_tmp.mp4`, tmpMov = `${base}_uitoolkit_tmp.mov`;
     const kbps = Math.round(Math.min(40000, Math.max(6000, (info.w * info.h * fps * 0.2) / 1000)));
     const onLine = (l) => { const m = /time=(\d+):(\d+):([\d.]+)/.exec(l); if (m && info.dur > 0) status(`Making the video smooth for editing · ${Math.min(99, Math.round(((Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) / info.dur) * 100))}%`); };
     const common = ['-hide_banner', '-y', '-i', file, '-map', '0:v:0', '-map', '0:a:0?', '-vf', `fps=${rate}`, '-r', rate];
@@ -3703,7 +3703,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     else { p.push(bxSlider('amp', 'Amplitude', 5, 150, 1, '', 'How far it overshoots')); p.push(bxSlider('freq', 'Frequency', 0.5, 6, 0.1, 'Hz', 'How many swings per second')); p.push(bxSlider('decay', 'Decay', 1, 12, 0.5, '', 'Higher: settles sooner')); }
     return p.join('');
   }
-  const doBounce = (btn) => PPRO ? ppBounce(btn) : (remember('bounce:' + bxState.kind), run(btn, host('nt_bounce', { kind: bxState.kind, amp: Number(bxState.amp), freq: Number(bxState.freq), decay: Number(bxState.decay), elast: Number(bxState.elast), grav: Number(bxState.grav), dur: Number(bxState.dur), replace: !bxState.stack }), (r) => (r.stacked ? `“${(BOUNCES.find((b) => b[0] === bxState.kind) || [])[1]}” added on ${plural(r.count, 'layer')} · it adds up with the bounces already there` : `“${(BOUNCES.find((b) => b[0] === bxState.kind) || [])[1]}” on ${plural(r.count, 'layer')} · Tune it with the “Nothi Bounce” sliders in Effect Controls${r.skipped ? ` · ${r.skipped} without keyframes skipped` : ''}`)));
+  const doBounce = (btn) => PPRO ? ppBounce(btn) : (remember('bounce:' + bxState.kind), run(btn, host('nt_bounce', { kind: bxState.kind, amp: Number(bxState.amp), freq: Number(bxState.freq), decay: Number(bxState.decay), elast: Number(bxState.elast), grav: Number(bxState.grav), dur: Number(bxState.dur), replace: !bxState.stack }), (r) => (r.stacked ? `“${(BOUNCES.find((b) => b[0] === bxState.kind) || [])[1]}” added on ${plural(r.count, 'layer')} · it adds up with the bounces already there` : `“${(BOUNCES.find((b) => b[0] === bxState.kind) || [])[1]}” on ${plural(r.count, 'layer')} · Tune it with the “uitoolkit Bounce” sliders in Effect Controls${r.skipped ? ` · ${r.skipped} without keyframes skipped` : ''}`)));
   const Bounce = {
     render(v) {
       const k = bxState.kind, cur = BOUNCES.find((b) => b[0] === k) || BOUNCES[0];
@@ -3712,7 +3712,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
         <div class="bx-hint">${esc(cur[2])}</div>
         <div class="bx-params">${bxParams()}</div>
         ${opt('stack', 'Stack with the bounces already there', bxState.stack, 'Several bounces add up on the same layer (a pop, then a jelly…). Off: the new one replaces them')}
-        <div class="row"><button class="b main grow needs-comp" id="bxGo" title="Apply · On the selected layers${isAppear(k) ? ': adds the keyframes at the playhead (or the layer start), then the bounce' : ': after their keyframes (or the selected properties)'}">${ICON.bounce}<span class="lbl">Apply</span></button><button class="b needs-comp" id="bxRm" title="Remove the bounces · Takes every Nothi bounce off the selected layers (keyframes stay)">${ICON.trash}</button></div>`;
+        <div class="row"><button class="b main grow needs-comp" id="bxGo" title="Apply · On the selected layers${isAppear(k) ? ': adds the keyframes at the playhead (or the layer start), then the bounce' : ': after their keyframes (or the selected properties)'}">${ICON.bounce}<span class="lbl">Apply</span></button><button class="b needs-comp" id="bxRm" title="Remove the bounces · Takes every uitoolkit bounce off the selected layers (keyframes stay)">${ICON.trash}</button></div>`;
       $$('[data-bk]', v).forEach((b) => b.addEventListener('click', () => { bxState.kind = b.dataset.bk; store.set('bounce', bxState); bxT0 = performance.now(); render(); }));
       const sync = (key, val) => { bxState[key] = val; store.set('bounce', bxState); $$(`[data-bx="${key}"],[data-bxn="${key}"]`, v).forEach((x) => { if (x !== document.activeElement) x.value = val; }); };
       $$('[data-bx]', v).forEach((r) => r.addEventListener('input', () => { sync(r.dataset.bx, Number(r.value)); bxT0 = performance.now(); }));
@@ -3813,7 +3813,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   const TA_ORD = { start: 'i', end: 'N - 1 - i', center: 'Math.abs(i - (N - 1) / 2) * 2', random: '(seedRandom(i + 7, true), random() * (N - 1))' };
   // the expression of the selector (After Effects): __P__ becomes the slider prefix of this animation on the layer
   function taExpr(def, part, prm) {
-    const L = ['// Nothi Text', 'var P = "__P__";', 'var N = textTotal, i = textIndex - 1;', `var o = ${TA_ORD[prm.order] || 'i'};`];
+    const L = ['// uitoolkit Text', 'var P = "__P__";', 'var N = textTotal, i = textIndex - 1;', `var o = ${TA_ORD[prm.order] || 'i'};`];
     if (def[3] === 'loop') L.push('var sp = effect(P + "Speed")(1), g = effect(P + "Stagger")(1) / 100;', 'var a = 100 * Math.sin(((time - inPoint) * sp - o * g * 0.5) * 2 * Math.PI);');
     else {
       L.push(`function ez(t) { ${TA_EZ[part.ease]} }`, 'var p = Math.min(1, Math.max(0, effect(P + "Progress")(1) / 100)), g = Math.min(1, Math.max(0, effect(P + "Stagger")(1) / 100));', 'var t = Math.min(1, Math.max(0, p * (1 + g * (N - 1)) - g * o));');
@@ -3941,8 +3941,8 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
         <div class="ta-grid">${list.map((a) => `<button class="ta-card ${a[0] === d[0] ? 'on' : ''}" data-tak="${a[0]}" title="${a[1]} · ${a[2]}"><canvas data-k="${a[0]}"></canvas><span>${a[1]}</span></button>`).join('')}</div>
         <div class="bx-hint">${esc(d[2])}</div>${PPRO && ppOnly() ? `<div class="bx-hint">${esc('In Premiere Pro each text clip moves as one block: select several clips (one word each, for example) and they play one after the other')}</div>` : ''}
         <div class="bx-params">${taParams()}</div>
-        ${opt('replace', 'Replace the Nothi animations already there', taState.replace, 'Off: it adds up with them (an appear, then an exit…)')}
-        <div class="row"><button class="b main grow needs-comp" id="taGo" title="Add · On the selected text layers, at the playhead (or the layer start)">${ICON.textanim}<span class="lbl">Add</span></button><button class="b needs-comp" id="taRm" title="Remove · Takes every Nothi text animation off the selected layers">${ICON.trash}</button></div>`;
+        ${opt('replace', 'Replace the uitoolkit animations already there', taState.replace, 'Off: it adds up with them (an appear, then an exit…)')}
+        <div class="row"><button class="b main grow needs-comp" id="taGo" title="Add · On the selected text layers, at the playhead (or the layer start)">${ICON.textanim}<span class="lbl">Add</span></button><button class="b needs-comp" id="taRm" title="Remove · Takes every uitoolkit text animation off the selected layers">${ICON.trash}</button></div>`;
       $$('[data-taf]', v).forEach((b) => b.addEventListener('click', () => { taState.filter = b.dataset.taf; const l = TEXT_ANIMS.filter((x) => taState.filter === 'all' || x[3] === taState.filter); if (!l.some((x) => x[0] === taState.key)) taState.key = l[0][0]; taSave(); render(); }));
       $$('[data-tak]', v).forEach((b) => {
         b.addEventListener('click', () => { taState.key = b.dataset.tak; taSave(); render(); });
@@ -3983,7 +3983,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     rl.loading = true; rlMsg('');
     try {
       if (!CEP) { const im = new Image(); im.onload = () => { rl.img = im; rl.imgOk = true; rlDraw(); }; im.src = 'aeframe.jpg'; return; }
-      const path = nreq('path'), os = nreq('os'), fs = nreq('fs'), f = path.join(os.tmpdir(), `nothi_light_${Date.now()}.png`);
+      const path = nreq('path'), os = nreq('os'), fs = nreq('fs'), f = path.join(os.tmpdir(), `uitoolkit_light_${Date.now()}.png`);
       const r = await host('nt_relightFrame', { file: f });
       if (!r || !r.ok) { rlMsg(ERR[r && r.error] || (r && r.error) || 'The frame couldn’t be read'); return; }
       await rlWait(f, 15000);
@@ -4151,7 +4151,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     const key = `${info.cid}|${info.a.toFixed(3)}|${info.b.toFixed(3)}|${info.fps}`, c = cpCache.get(key);
     if (c && Date.now() - c.t < 5 * 60e3 && fs.existsSync(c.file)) return c.file;
     const ff = binPath('ffmpeg'); if (!ff) throw new Error('COMP_RENDER');
-    const stamp = Date.now(), dir = path.join(os.tmpdir(), `nothi_comp_${info.cid}_${stamp}`), out = path.join(os.tmpdir(), `nothi_comp_${info.cid}_${stamp}.mov`);
+    const stamp = Date.now(), dir = path.join(os.tmpdir(), `uitoolkit_comp_${info.cid}_${stamp}`), out = path.join(os.tmpdir(), `uitoolkit_comp_${info.cid}_${stamp}.mov`);
     fs.mkdirSync(dir, { recursive: true });
     status(`Rendering the precomp “${info.name}”… (After Effects is busy until it’s done)`);
     try {
@@ -4184,7 +4184,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   }
 
   // ═════════════ AI FILES. The engines and the small models ship inside the panel (bin/). The big models (mask,
-  // voice) are downloaded once into the Nothi Labs folder: from nothilabs.com (in parts of 24 MB), else from their
+  // voice) are downloaded once into the uitoolkit folder: from nothilabs.com (in parts of 24 MB), else from their
   // public home on Hugging Face (or its mirror). Each file is checked (size and SHA-256) before it is used.
   // once: the AI tools no longer start on "only the work area" (they work on the selected layer's visible part)
   if (!store.get('mig35', false)) { ['mask', 'voice', 'fluid2', 'face', 'colorMatch'].forEach((k) => { const v = store.get(k, null); if (v) { v.wa = false; v.sel = true; store.set(k, v); } }); store.set('mig35', true); }
@@ -4290,7 +4290,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
         try { fs.unlinkSync(dest); } catch { /* nothing */ }
         try { fs.writeFileSync(path.join(aiDir(), 'download-log.txt'), `${new Date().toISOString()} ${F.name}\n${tried.join('\n')}\n`); } catch { /* fine */ }
         const last = (tried[tried.length - 1] || '').split(' → ').pop().replace(/\s+/g, ' ').slice(0, 120);
-        throw new Error(`${tr('Couldn’t get the AI files: check the connection and try again')}${last ? ` · ${last}` : ''} · ${tr('Details in Nothi Labs › ai › download-log.txt')}`);
+        throw new Error(`${tr('Couldn’t get the AI files: check the connection and try again')}${last ? ` · ${last}` : ''} · ${tr('Details in uitoolkit › ai › download-log.txt')}`);
       }
       before += F.size;
     }
@@ -4472,7 +4472,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
         if (job.cancelled || e2.message === 'CANCELLED') throw e2;
         try { fs.writeFileSync(path.join(aiDir(), 'last-error.txt'), `${new Date().toISOString()}\n${e1.message}\n\n${e2.message}\n`); } catch { /* fine */ }
         const why = String(e2.message).split(/failed:\s*/).pop().replace(/\s+/g, ' ').trim().slice(0, 160);
-        throw new Error(`${tr('The AI couldn’t start on this computer')} · ${why} · ${tr('Details in Nothi Labs › ai › last-error.txt')}`);
+        throw new Error(`${tr('The AI couldn’t start on this computer')} · ${why} · ${tr('Details in uitoolkit › ai › last-error.txt')}`);
       }
     }
   }
@@ -4580,9 +4580,9 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     maskJob = job; render();
     let eng = null;
     try {
-      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall Nothi Toolkit');
+      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall uitoolkit');
       let fast = mkState.q === 'fast' || mkState.q === 'instant', files = await ensureFiles(mkSet(), (t, p) => mkMsg(t, p), job);
-      const engBin = toolPath('nothi-matte'); if (!engBin) throw new Error('The mask engine is missing from the panel: reinstall Nothi Toolkit');
+      const engBin = toolPath('uitoolkit-matte'); if (!engBin) throw new Error('The mask engine is missing from the panel: reinstall uitoolkit');
       mkMsg('Starting the AI…', 0);
       const tStart = Date.now(), waitT = setInterval(() => { const sec = Math.round((Date.now() - tStart) / 1000); if (sec >= 4) mkMsg(`${tr('Preparing the AI on this computer: the first time it can take a minute or two, that’s normal')} · ${sec} s`, 0); }, 1000);
       job.stopWait = () => clearInterval(waitT);
@@ -4903,7 +4903,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     if (!bin) { flash(btn, false); return status(ERR.RENDER_NO_AERENDER, 'err'); }
     const fs = nreq('fs'), path = nreq('path'), os = nreq('os');
     const job = { procs: [], cancelled: false, t0: Date.now(), name: info.name, pct: 0, msg: '' }; rdJob = job; render();
-    const tmp = path.join(os.tmpdir(), `nothi_render_${Date.now()}`);
+    const tmp = path.join(os.tmpdir(), `uitoolkit_render_${Date.now()}`);
     try {
       rdMsg(info.dirty ? 'Saving the project…' : 'Getting ready…', 0);
       const sv = await host('nt_renderSave', {});
@@ -4929,7 +4929,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
         inputs = ['-framerate', String(info.fps), '-start_number', String(Number(m[2])), '-i', path.join(tmp, `${m[1]}%0${m[2].length}d${m[3]}`)];
       }
       if (wavs.length && !movs.length) inputs.push('-i', path.join(tmp, wavs[0]));
-      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall Nothi Toolkit');
+      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall uitoolkit');
       rdMsg('Making the MP4…', 100);
       let enc = await ffEncode(ff, inputs, out, info, job, true);
       if (enc.code !== 0 && !job.cancelled) enc = await ffEncode(ff, inputs, out, info, job, false);
@@ -4947,7 +4947,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   }
   function rdError(tail) {
     const l = String(tail).split('\n').filter((x) => /error|erreur|fehler|fehlgeschlagen/i.test(x) && !/^PROGRESS/i.test(x.trim())).pop() || '';
-    return `${ERR.RENDER_FAIL}${l ? ` · ${l.replace(/^.*?(ERROR:?|aerender)\s*/i, '').replace(/[^\x20-\x7E\u00A0-\u024F]/g, '').slice(0, 160)}` : ''} · ${tr('Details in Nothi Labs › logs › render-log.txt')}`;
+    return `${ERR.RENDER_FAIL}${l ? ` · ${l.replace(/^.*?(ERROR:?|aerender)\s*/i, '').replace(/[^\x20-\x7E\u00A0-\u024F]/g, '').slice(0, 160)}` : ''} · ${tr('Details in uitoolkit › logs › render-log.txt')}`;
   }
   const Render = {
     render(v) {
@@ -5085,8 +5085,8 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     const fs = nreq('fs'), path = nreq('path'), job = { procs: [], cancelled: false, pct: 0, msg: '' };
     vcJob = job; render();
     try {
-      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall Nothi Toolkit');
-      const bins = [binPath('nothi-voice'), binPath('nothi-voice-compat')].filter(Boolean); if (!bins.length) throw new Error('The voice tool is missing from the panel: reinstall Nothi Toolkit');
+      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall uitoolkit');
+      const bins = [binPath('uitoolkit-voice'), binPath('uitoolkit-voice-compat')].filter(Boolean); if (!bins.length) throw new Error('The voice tool is missing from the panel: reinstall uitoolkit');
       const files = await ensureFiles(['voice'], (t, p) => vcMsg(t, p), job);
       const base = path.join(path.dirname(downloadsDir()), 'Voice'); if (!fs.existsSync(base)) fs.mkdirSync(base, { recursive: true });
       const dir = path.join(base, `${String(info.name).replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'clip'}_${stamp()}`); fs.mkdirSync(dir, { recursive: true });
@@ -5202,9 +5202,9 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     let dir = null;
     const rm = (d) => { try { fs.rmSync ? fs.rmSync(d, { recursive: true, force: true }) : rmTree(d); } catch { /* temp */ } };
     try {
-      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall Nothi Toolkit');
+      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall uitoolkit');
       const rife = toolPath('rife-ncnn-vulkan'), model = path.join(modelsDir(), 'rife-v4.6');
-      if (!rife || !fs.existsSync(path.join(model, 'flownet.bin'))) throw new Error('The fluid motion tool is missing from the panel: reinstall Nothi Toolkit');
+      if (!rife || !fs.existsSync(path.join(model, 'flownet.bin'))) throw new Error('The fluid motion tool is missing from the panel: reinstall uitoolkit');
       const base = path.join(path.dirname(downloadsDir()), 'Fluid'); if (!fs.existsSync(base)) fs.mkdirSync(base, { recursive: true });
       dir = path.join(base, `${String(info.name).replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'clip'}_${stamp()}`); fs.mkdirSync(dir, { recursive: true });
       const srcD = path.join(dir, 'src'), subD = path.join(dir, 'sub'); fs.mkdirSync(srcD, { recursive: true }); fs.mkdirSync(subD, { recursive: true });
@@ -5375,8 +5375,8 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     const job = { procs: [], cancelled: false, pct: 0, msg: '' }, t0 = Date.now();
     fcJob = job; render();
     try {
-      const ff = binPath('ffmpeg'), eng = toolPath('nothi-matte'), model = nreq('path').join(modelsDir(), 'yunet.onnx');
-      if (!ff || !eng || !nreq('fs').existsSync(model)) throw new Error('The face tracker is missing from the panel: reinstall Nothi Toolkit');
+      const ff = binPath('ffmpeg'), eng = toolPath('uitoolkit-matte'), model = nreq('path').join(modelsDir(), 'yunet.onnx');
+      if (!ff || !eng || !nreq('fs').existsSync(model)) throw new Error('The face tracker is missing from the panel: reinstall uitoolkit');
       const k = Math.min(1, 640 / Math.max(info.w, info.h)), pw = Math.max(32, Math.round(info.w * k / 2) * 2), ph = Math.max(32, Math.round(info.h * k / 2) * 2), kx = pw / info.w, ky = ph / info.h;
       const total = Math.max(1, info.frames), raw = [];
       fcMsg('Finding the face…', 0);
@@ -5529,7 +5529,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     const rsv = typeof RSV !== 'undefined' && RSV;
     const info = await host(PPRO ? 'nt_maskInfo' : 'nt_scenesInfo', { wa: !!scState.wa, whole: scState.sel === false });
     if (!info.ok) { flash(btn, false); return status(ERR[info.error] || info.error, 'err'); }
-    const ff = binPath('ffmpeg'); if (!ff) return status('FFmpeg is missing from the panel: reinstall Nothi Toolkit', 'err');
+    const ff = binPath('ffmpeg'); if (!ff) return status('FFmpeg is missing from the panel: reinstall uitoolkit', 'err');
     const job = scJob = { procs: [], cancelled: false }; render();
     const fs = nreq('fs'), path = nreq('path'), os = nreq('os'), dirs = [];
     try {
@@ -5541,7 +5541,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
         times = scFind(fr, scState.sens).map((i) => info.a + i / fps);
       } else { // a comp (After Effects): a few frames per second first, then every frame around each change
         const grab = async (ts, tag, base, span) => {
-          const dir = path.join(os.tmpdir(), `nothi_scenes_${tag}_${Date.now()}`); fs.mkdirSync(dir, { recursive: true }); dirs.push(dir);
+          const dir = path.join(os.tmpdir(), `uitoolkit_scenes_${tag}_${Date.now()}`); fs.mkdirSync(dir, { recursive: true }); dirs.push(dir);
           const r = await host('nt_compGrab', { index: info.index, times: ts, dir });
           if (!r || !r.ok) throw new Error(ERR[r && r.error] || (r && r.error) || ERR.COMP_RENDER || 'The comp couldn’t be rendered');
           await cpWait(dir, ts.length, (k) => scMsg(`${tr('Rendering the comp')} · ${k}/${ts.length}`, base + (k / ts.length) * span));
@@ -5568,7 +5568,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       scLast = { n: cuts.length, name: info.name };
       if (!cuts.length) { flash(btn, false); return status(ERR.NO_SCENES, 'err'); }
       if (scState.markers || rsv || info.self) {
-        const r = rsv ? await host('nt_markers', cuts, 'Nothi scene', 'Cyan') : await host('nt_beatMarkers', info.self ? 0 : info.index, cuts, 'comp', false);
+        const r = rsv ? await host('nt_markers', cuts, 'uitoolkit scene', 'Cyan') : await host('nt_beatMarkers', info.self ? 0 : info.index, cuts, 'comp', false);
         if (!r.ok) throw new Error(ERR[r.error] || r.error);
         flash(btn, true); status(`${plural(cuts.length, 'change of shot', 'changes of shot')} · ${tr('markers added')}${rsv && !scState.markers ? ` · ${tr('DaVinci Resolve doesn’t let a panel cut clips: Ctrl+B at each marker')}` : ''}`, 'done', true);
       } else {
@@ -5821,7 +5821,8 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   let ffxList = null, ffxJob = null, ffxQuery = '', ffxLimit = 60, ffxTimers = [];
   const ffxSave = () => store.set('ffxState', ffxState);
   const ffxHash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(16); };
-  const ffxUrl = (f) => encodeURI(`file:///${String(f).replace(/\\/g, '/').replace(/^\/+/, '')}`).replace(/#/g, '%23');
+  const ffxUrl = (f) => encodeURI(`file:///${String(f).replace(/\\/g, '/').replace(/^\/+/, '')}`).replace(/#/g, '%23') + ffxStamp(f);
+  const ffxStamp = (f) => { try { return `?v=${Math.round(nreq('fs').statSync(f).mtimeMs)}`; } catch { return ''; } };
   const ffxRoot = () => { const path = nreq('path'); return SFILE ? path.join(path.dirname(SFILE), 'ffx-previews') : ''; };
   const ffxCache = (key) => { if (!SFILE) return ''; const path = nreq('path'); return path.join(path.dirname(SFILE), 'ffx-previews', key); };
   function ffxScan() {
@@ -5888,16 +5889,16 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       else note = r && r.error === 'NO_COMP' ? ' · no composition is active, so text was used' : ` · the composition could not be read (${r && r.error ? r.error : 'no answer'}), so text was used`;
     }
     try { fs.mkdirSync(ffxRoot(), { recursive: true }); } catch { /* checked per preset */ }
-    const W = 320, H = fr ? Math.max(100, Math.min(420, Math.round((W * fr.h) / fr.w))) : 180;
+    const W = 240, H = fr ? Math.max(76, Math.min(316, Math.round((W * fr.h) / fr.w))) : 136;
     for (const it of todo) {
       if (ffxJob.cancel) break;
       ffxJob.i++; ffxJob.msg = `${ffxJob.i} of ${ffxJob.n} · ${it.name}`; ffxBar();
-      const dir = ffxCache(it.key); try { fs.mkdirSync(dir, { recursive: true }); } catch { stop = 'Could not make the previews folder'; break; }
-      const r = await host('nt_ffxPreview', { path: it.path, dir: dir.replace(/\\/g, '/'), w: W, h: H, dur: 3, count: 8, compId: fr ? fr.id : '', t: fr ? fr.t : 0, frameFile: fr ? fr.file.replace(/\\/g, '/') : '' });
+      const dir = ffxCache(it.key); try { fs.readdirSync(dir).filter((x) => /^f\d+\.png$/.test(x)).forEach((x) => fs.unlinkSync(path.join(dir, x))); it.prev = null; } catch { /* nothing to remove */ } try { fs.mkdirSync(dir, { recursive: true }); } catch { stop = 'Could not make the previews folder'; break; }
+      const r = await host('nt_ffxPreview', { path: it.path, dir: dir.replace(/\\/g, '/'), w: W, h: H, dur: 3, count: 3, compId: fr ? fr.id : '', t: fr ? fr.t : 0, frameFile: fr ? fr.file.replace(/\\/g, '/') : '' });
       if (r && r.ok && r.frames > 0) {
         it.prev = { kind: 'frames', files: Array.from({ length: r.frames }, (_, i) => path.join(dir, `f${i}.png`)) }; made++;
         const k = r.via === 'live' ? 'frame' : (r.via || 'text'); by[k] = (by[k] || 0) + 1; if (r.why && !why1) why1 = r.why;
-        ffxState.made[it.key] = fr ? 'frame' : 'text'; // (a preset that refused the frame is not tried again by the normal button) ffxState.bad = ffxState.bad.filter((x) => x !== it.key);
+        ffxState.step = ffxState.step || {}; ffxState.step[it.key] = r.step || 0; ffxState.made[it.key] = fr ? 'frame' : 'text'; // (a preset that refused the frame is not tried again by the normal button) ffxState.bad = ffxState.bad.filter((x) => x !== it.key);
       } else if (r && r.error === 'NO_SAVEFRAME') { stop = 'Previews need After Effects 2022 or newer'; break; }
       else { fail++; if (!ffxState.bad.includes(it.key)) ffxState.bad.push(it.key); }
     }
@@ -5907,6 +5908,18 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     status(stop || `${cancelled ? 'Stopped' : 'Previews done'} · ${plural(made, 'preview')} made${by.frame ? ` · ${by.frame} on the current frame` : ''}${onText ? ` · ${onText} on text${fr ? ' because the frame did not work (the reason is under the search)' : ''}` : ''}${fail ? ` · ${fail} could not be made` : ''}${note}`, stop || fail || cancelled || (fr && onText) ? 'err' : 'done');
     render();
   }
+  // removes only the previews made here, never the pictures / GIFs / videos next to the presets
+  function ffxReset(only) {
+    if (ffxJob || !ffxList) return;
+    const fs = nreq('fs'), path = nreq('path'); let n = 0;
+    (only ? [only] : ffxList).forEach((it) => {
+      if (!it.prev || it.prev.kind !== 'frames') return;
+      const dir = ffxCache(it.key);
+      try { fs.readdirSync(dir).filter((x) => /^f\d+\.png$/.test(x)).forEach((x) => fs.unlinkSync(path.join(dir, x))); it.prev = null; delete ffxState.made[it.key]; n++; } catch { /* stays */ }
+    });
+    ffxSave(); render(); status(`${plural(n, 'preview')} removed`, 'done');
+  }
+  let ffxArmed = 0;
   // the picture of one tile: still, GIF/WebP (moves on hover), video (plays on hover), or frames made by After Effects (flipbook on hover)
   function ffxFill(tile, it) {
     const box = $('.pst-pv', tile), pv = it.prev;
@@ -5928,7 +5941,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     }
     if (pv.kind === 'frames') {
       const img = document.createElement('img'); img.alt = ''; img.src = ffxUrl(pv.files[Math.min(2, pv.files.length - 1)]); box.appendChild(img); let tm = 0, k = 0;
-      tile.addEventListener('mouseenter', () => { pv.files.forEach((f) => { new Image().src = ffxUrl(f); }); tm = setInterval(() => { k = (k + 1) % pv.files.length; img.src = ffxUrl(pv.files[k]); }, 130); });
+      tile.addEventListener('mouseenter', () => { pv.files.forEach((f) => { new Image().src = ffxUrl(f); }); tm = setInterval(() => { k = (k + 1) % pv.files.length; img.src = ffxUrl(pv.files[k]); }, (ffxState.step && ffxState.step[it.key]) || 130); });
       tile.addEventListener('mouseleave', () => { clearInterval(tm); k = 0; img.src = ffxUrl(pv.files[Math.min(2, pv.files.length - 1)]); });
     }
   }
@@ -5947,6 +5960,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
         showMenu(e, [
           { icon: ICON.star, label: favs.has(it.path) ? 'Remove from favorites' : 'Add to favorites', cls: favs.has(it.path) ? 'on' : '', fn: () => { ffxState.fav = favs.has(it.path) ? ffxState.fav.filter((x) => x !== it.path) : [...ffxState.fav, it.path]; ffxSave(); render(); } },
           { icon: ICON.image, label: it.prev && it.prev.kind === 'frames' ? 'Make the preview again' : 'Make a preview', fn: () => { if (it.prev && it.prev.kind === 'frames') it.prev = null; ffxMakePreviews(it); } },
+          ...(it.prev && it.prev.kind === 'frames' ? [{ icon: ICON.trash, label: 'Remove the preview', fn: () => ffxReset(it) }] : []),
           { icon: ICON.folder, label: 'Show in the folder', fn: () => { try { nreq('child_process').spawn(IS_MAC ? 'open' : 'explorer', IS_MAC ? ['-R', it.path] : [`/select,${it.path}`], { detached: true }).unref(); } catch { status('Could not open the folder', 'err'); } } },
         ]);
       });
@@ -5977,7 +5991,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       }
       if (!ffxList) { v.innerHTML = '<div class="hint" style="padding:18px 0"><b>Reading the folder…</b></div>'; setTimeout(() => { try { ffxList = ffxScan(); } catch { ffxList = []; } if (shown('presets') && !ffxJob) render(); }, 40); return; }
       const cats = [...new Set(ffxList.map((it) => it.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b)), noPrev = ffxList.filter((it) => (!it.prev && !ffxState.bad.includes(it.key)) || ffxStale(it)).length;
-      v.innerHTML = `<div class="row"><button class="b grow" id="pstDir" title="The folder with the presets">${ICON.folder}<span class="lbl">${esc(shortPath(ffxState.dir))}</span></button><button class="b" id="pstRe" title="Read the folder again">${ICON.reload}</button><button class="b" id="pstMk" title="Make previews (${noPrev} to do) on the frame that is on the screen in the active composition. Right-click: more">${ICON.image}</button></div>
+      v.innerHTML = `<div class="row"><button class="b grow" id="pstDir" title="The folder with the presets">${ICON.folder}<span class="lbl">${esc(shortPath(ffxState.dir))}</span></button><button class="b" id="pstRe" title="Read the folder again">${ICON.reload}</button><button class="b" id="pstMk" title="Make previews (${noPrev} to do) on the frame that is on the screen in the active composition. Right-click: more">${ICON.image}</button><button class="b" id="pstClr" title="Remove all made previews">${ICON.trash}</button></div>
         <div class="row"><input class="in grow" id="pstQ" placeholder="Search ${plural(ffxList.length, 'preset')}…" spellcheck="false" value="${esc(ffxQuery)}"></div>
         ${cats.length || ffxState.fav.length ? `<div class="pst-cats">${[['', 'All'], ...(ffxState.fav.length ? [['★', '★']] : []), ...cats.map((c) => [c, c])].map(([k, n]) => `<button data-pc="${esc(k)}" class="${ffxState.cat === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
         ${ffxState.note ? `<div class="ffx-note"><b>What After Effects answered</b><span>${esc(ffxState.note)}</span><button id="ffxNoteX" title="Hide">${ICON.x}</button></div>` : ''}
@@ -5986,6 +6000,9 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       $('#pstDir', v).addEventListener('click', choose);
       $('#pstRe', v).addEventListener('click', () => { ffxList = null; render(); });
       const nx = $('#ffxNoteX', v); if (nx) nx.addEventListener('click', () => { ffxState.note = ''; ffxSave(); render(); });
+      $('#pstClr', v).addEventListener('click', () => {
+        if (Date.now() - ffxArmed < 4000) { ffxArmed = 0; ffxReset(); } else { ffxArmed = Date.now(); status('Click the trash again to remove all made previews'); }
+      });
       $('#pstMk', v).addEventListener('click', () => ffxMakePreviews());
       $('#pstMk', v).addEventListener('contextmenu', (e) => {
         e.preventDefault(); e.stopPropagation();
@@ -6412,7 +6429,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   // ── Import from a link, as a page
   const Link = {
     render(v) {
-      v.innerHTML = `<div class="mk-hero">${ICON.link}<div><b>Import from a link</b><small>Paste a TikTok, YouTube, Instagram, Pinterest or X link: the video (or only its sound) lands in your comp, and in Downloads › Nothi Labs.</small></div></div>
+      v.innerHTML = `<div class="mk-hero">${ICON.link}<div><b>Import from a link</b><small>Paste a TikTok, YouTube, Instagram, Pinterest or X link: the video (or only its sound) lands in your comp, and in Downloads › uitoolkit Labs.</small></div></div>
         <div class="field"><input class="in" id="lkUrl" placeholder="https://…" spellcheck="false"></div>
         ${opt('audio', 'Sound only', lnk.audio, 'WAV, for music and sound design')}${opt('fix', 'Smooth for editing', lnk.fix !== false, 'Constant frame rate: no glitches in the comp or in the export')}
         <button class="b main big needs-comp" id="lkGo" title="Import · The video lands in the active comp">${ICON.download}<span class="lbl">Import</span></button>
@@ -6478,7 +6495,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     PP_TRACK: 'No free track above the clip: unlock a track or add one',
     PP_PLACE: 'The new clip couldn’t be put in the timeline: unlock the tracks above the clip and try again',
     PP_UNDO: 'Use Ctrl+Z (Cmd+Z on Mac) in Premiere Pro',
-    CAPTIONS_OLD: 'This Premiere Pro can’t make a caption track from a script: update to Premiere Pro 2022 or newer, or import the SRT file from Nothi Labs › captions',
+    CAPTIONS_OLD: 'This Premiere Pro can’t make a caption track from a script: update to Premiere Pro 2022 or newer, or import the SRT file from uitoolkit › captions',
     CAPTIONS_FILE: 'The captions file couldn’t be written',
     RENDER_NO_PRESET: 'The H.264 presets of Premiere Pro weren’t found: repair Premiere Pro in Creative Cloud',
     RENDER_NO_AME: 'Adobe Media Encoder isn’t installed: install it from Creative Cloud (free with Premiere Pro), or use File › Export',
@@ -7184,8 +7201,8 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       ${update ? `<hr><div class="opt" id="mUpd"><span class="k"><b style="color:var(--on)">Version ${esc(update.version)} is out</b><small>Click to download it, then run the installer again</small></span><span style="color:var(--dim)">↗</span></div>` : ''}
       <hr><div class="opt" id="mKeys"><span class="k">Shortcuts<small>A key for any logo of the toolkit</small></span></div>
       <div class="opt" id="mGuide"><span class="k">Quick guide</span></div>
-      <div class="opt" id="mSite"><span class="k">Nothi Labs</span><span style="color:var(--dim)">↗</span></div>
-      <div class="ph" style="color:var(--dim);font-size:10px">Nothi Toolkit ${PPRO ? 'for Premiere Pro ' : ''}${VERSION} · free</div>`, (p) => {
+      <div class="opt" id="mSite"><span class="k">uitoolkit Labs</span><span style="color:var(--dim)">↗</span></div>
+      <div class="ph" style="color:var(--dim);font-size:10px">uitoolkit ${PPRO ? 'for Premiere Pro ' : ''}${VERSION} · free</div>`, (p) => {
       $('#mGuide', p).addEventListener('click', () => { closePop(); showGuide(0); });
       $('#mKeys', p).addEventListener('click', () => { closePop(); go('keys'); });
       bindLook(p);
@@ -7219,7 +7236,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   const cleanPath = (f) => { f = String(f || ''); try { if (/^file:/i.test(f)) { f = f.replace(/^file:(\/\/(localhost)?)?/i, ''); try { f = decodeURIComponent(f); } catch { /* as it is */ } if (!IS_MAC) f = f.replace(/^\/([A-Za-z]:)/, '$1'); } } catch { /* as it is */ } return f; };
   let look = { ...LOOK0, ...store.get('look', {}) };
   look.media = cleanPath(look.media); if (look.frames && look.frames.dir) look.frames.dir = cleanPath(look.frames.dir);
-  const THEMES = [['After Effects', '', '', ''], ['Nothi', '#0A0A0A', '#EDEDEF', '#FFFFFF'], ['Ocean', '#07131C', '#E4F1F8', '#5CC8FF'], ['Violet', '#110C1A', '#EEE8F7', '#B48CFF'], ['Ember', '#140B08', '#F6ECE6', '#FF7A45'], ['Mint', '#08130F', '#E6F5EE', '#4FE0A5']];
+  const THEMES = [['After Effects', '', '', ''], ['uitoolkit', '#0A0A0A', '#EDEDEF', '#FFFFFF'], ['Ocean', '#07131C', '#E4F1F8', '#5CC8FF'], ['Violet', '#110C1A', '#EEE8F7', '#B48CFF'], ['Ember', '#140B08', '#F6ECE6', '#FF7A45'], ['Mint', '#08130F', '#E6F5EE', '#4FE0A5']];
   const hex2rgb = (h) => { const n = parseInt(String(h).replace('#', '').padEnd(6, '0').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const mixHex = (a, b, k) => { const x = hex2rgb(a), y = hex2rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
   const lum = (h) => { const [r, g, b] = hex2rgb(h).map((v) => v / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -7362,7 +7379,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   let uiSize = store.get('size', 'm');
   function setSize(k) { uiSize = k; store.set('size', k); document.body.classList.remove('sz-s', 'sz-l'); if (k !== 'm') document.body.classList.add('sz-' + k); if (shown('beat') && beat) requestAnimationFrame(drawBeat); }
 
-  // ───────────────────────── update notice: Nothi Labs publishes updates/toolkit.json; the panel checks it at launch
+  // ───────────────────────── update notice: uitoolkit publishes updates/toolkit.json; the panel checks it at launch
   const openURL = (u) => { if (CEP && window.cep && window.cep.util) window.cep.util.openURLInDefaultBrowser(u); else window.open(u, '_blank'); };
   let update = null;
   const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; } return false; };
@@ -7460,7 +7477,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     if (!NODE || !update) return openUpdateManual();
     if (updating) return; updating = true;
     const fs = nreq('fs'), path = nreq('path'), os = nreq('os');
-    const name = `NothiToolkit_${PPRO ? 'Premiere_' : ''}${IS_MAC ? 'Mac' : 'Windows'}${LEGACY ? '_Legacy' : ''}`, tmp = path.join(os.tmpdir(), `nothi_update_${Date.now()}`);
+    const name = `uitoolkit_${PPRO ? 'Premiere_' : ''}${IS_MAC ? 'Mac' : 'Windows'}${LEGACY ? '_Legacy' : ''}`, tmp = path.join(os.tmpdir(), `uitoolkit_update_${Date.now()}`);
     try {
       fs.mkdirSync(tmp, { recursive: true });
       const zip = path.join(tmp, 'update.zip');
@@ -7507,7 +7524,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   }
 
   // ───────────────────────── rating: after 1 h of real use, then 24 h after each "Later", until a rating is sent.
-  // Sent to the Nothi Labs database: the stars, the comment if any, the app, version, system, language and a random
+  // Sent to the uitoolkit database: the stars, the comment if any, the app, version, system, language and a random
   // id made by this panel (one rating per install). Nothing personal. A higher rate_round in the update file asks again.
   const RATE_URL = 'https://ozfioedltfbhbqmyfajg.supabase.co/rest/v1/ratings', RATE_KEY = 'sb_publishable_SmyUIWC0igBbgfFS9t8NmA__7OtlNAG';
   const RATE_APP = typeof RSV !== 'undefined' && RSV ? 'resolve' : typeof PPRO !== 'undefined' && PPRO ? 'premiere' : 'ae';
@@ -7541,7 +7558,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   }
   function showRate() {
     const c = $('#rateCard'); let stars = 0;
-    c.innerHTML = `<button class="rc-x" id="rcX" title="Later">${ICON.x}</button><b class="rc-h">Do you like Nothi Toolkit?</b><small class="rc-p">Rate it: it helps a lot to make it better</small>
+    c.innerHTML = `<button class="rc-x" id="rcX" title="Later">${ICON.x}</button><b class="rc-h">Do you like uitoolkit?</b><small class="rc-p">Rate it: it helps a lot to make it better</small>
       <div class="rc-stars" id="rcStars">${[1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" title="${n === 1 ? '1 star' : n + ' stars'}">${STAR}</button>`).join('')}</div>
       <textarea id="rcText" maxlength="1000" rows="2" placeholder="A comment? (optional)" hidden></textarea>
       <div class="rc-nav"><button class="skip" id="rcLater">Later</button><button class="b main" id="rcSend" disabled>Send</button></div>`;
@@ -7567,13 +7584,14 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
 
 
   // ───────────────────────── error reports: "Send the error to Nothigra"
-  // Only when the person clicks Send. Sent to the Nothi Labs database (table error_reports, read only by Nothi Labs):
+  // Only when the person clicks Send. Sent to the uitoolkit database (table error_reports, read only by uitoolkit Labs):
   // the error, the tool, the app and toolkit versions, the system and language, an optional note and a random id of
   // this install. User names in file paths are taken out. Nothing is sent by itself.
   const SB_REST = 'https://ozfioedltfbhbqmyfajg.supabase.co/rest/v1/';
   const APP_NAME = RATE_APP === 'resolve' ? 'DaVinci Resolve' : RATE_APP === 'premiere' ? 'Premiere Pro' : 'After Effects';
   const anon = (s) => String(s == null ? '' : s).replace(/([\\/](?:Users|home|Documents and Settings)[\\/])[^\\/\n"']+/gi, '$1<user>').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '<email>');
   function sbPost(table, body) {
+    return Promise.resolve(); // nothing is sent anywhere
     const url = SB_REST + table, data = JSON.stringify(body), headers = { apikey: RATE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
     if (CEP && typeof require === 'function') {
       return new Promise((resolve, reject) => {
@@ -7602,6 +7620,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   let errAuto = 0; const errSent = new Set();
   // o: { kind: 'error' | 'crash', message, details, tool, title, auto }
   function offerReport(o) {
+    return; // error reports are switched off
     const key = (o.kind || 'error') + ':' + String(o.message).slice(0, 200);
     if (o.auto) { if (errSent.has(key) || errAuto >= 3 || WIN !== 'main') return; errAuto++; }
     errSent.add(key);
@@ -7692,9 +7711,9 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     if (fn === 'nt_textAnim') return { ok: true, count: 1, skipped: 0, errors: [] };
     if (fn === 'nt_textAnimRemove') return { ok: true, count: 1 };
     if (fn === 'nt_relightInfo' || fn === 'nt_relightAdd') {
-      const M = (window.__rlMock = window.__rlMock || [{ index: 1, n: 1, name: 'Nothi Light 1 · Character', x: 640, y: 280, radius: 720, soft: 70, intensity: 70, color: [1, 0.82, 0.63], mode: 'natural' }]);
+      const M = (window.__rlMock = window.__rlMock || [{ index: 1, n: 1, name: 'uitoolkit Light 1 · Character', x: 640, y: 280, radius: 720, soft: 70, intensity: 70, color: [1, 0.82, 0.63], mode: 'natural' }]);
       let light = null;
-      if (fn === 'nt_relightAdd') { const a = args[0]; light = { index: M.length + 1, n: M.length + 1, name: `Nothi Light ${M.length + 1} · Character`, x: a.x != null ? a.x : 1300, y: a.y != null ? a.y : 360, radius: 600, soft: a.soft, intensity: a.intensity, color: a.color, mode: a.mode }; M.push(light); }
+      if (fn === 'nt_relightAdd') { const a = args[0]; light = { index: M.length + 1, n: M.length + 1, name: `uitoolkit Light ${M.length + 1} · Character`, x: a.x != null ? a.x : 1300, y: a.y != null ? a.y : 360, radius: 600, soft: a.soft, intensity: a.intensity, color: a.color, mode: a.mode }; M.push(light); }
       return { ok: true, w: 1920, h: 1080, time: 2, target: { index: 9, name: 'Character' }, lights: M.map((x) => ({ ...x })), light };
     }
     if (fn === 'nt_relightSet') { const M = window.__rlMock || []; const L = M.find((x) => x.index === args[0].light); if (L) Object.assign(L, args[0]); return { ok: true }; }
@@ -7748,8 +7767,8 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       case 'nt_deadRender': return ok({ dir: '', files: [], index: 1, layer: 'Twixtor_slowmo.mp4', start: 2, fd: 1 / 24, fps: 24, n: 120 });
       case 'nt_deadFix': return ok({ count: args[4].length, mode: args[5], precomposed: true, removed: 0 });
       case 'nt_goTime': return ok({});
-      case 'nt_aePresetPath': return ok({ path: 'Documents/Adobe/After Effects 2026/User Presets/Nothi Toolkit/' + args[0] + '.ffx' });
-      case 'nt_aePresetFolder': return ok({ dir: 'Documents/Adobe/After Effects 2026/User Presets/Nothi Toolkit' });
+      case 'nt_aePresetPath': return ok({ path: 'Documents/Adobe/After Effects 2026/User Presets/uitoolkit/' + args[0] + '.ffx' });
+      case 'nt_aePresetFolder': return ok({ dir: 'Documents/Adobe/After Effects 2026/User Presets/uitoolkit' });
       case 'nt_importImage': return ok({ name: 'paste.png', w: 1200, h: 800, scaled: 0 });
       case 'nt_importMedia': return ok({ name: 'clip.mp4', w: 1080, h: 1920, newComp: false, scaled: 56 });
       case 'nt_pKeys': return ok({ fd: 1 / 30, ph: 0.5, w: 1920, h: 1080, clips: 1, props: [{ clip: 'v:0:0:1', ci: 1, pi: 1, motion: 1, name: 'Motion › Scale', base: 0, a: 0, b: 5, keys: [[0, 100], [1, 130]] }], motion: [{ clip: 'v:0:0:1', base: 0, a: 0, b: 5, ph: 0.5, props: [{ i: 0, v: [0.5, 0.5] }, { i: 1, v: 100 }, { i: 4, v: 0 }] }] });
@@ -7786,7 +7805,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       store.set('thx351', true);
       const rc = $('#rateCard'); if (rc) rc.hidden = true;
       c.innerHTML = `<button class="rc-x" id="tkX" title="${esc(tr('Close'))}">${ICON.x}</button><b class="rc-h">${esc(tr('Thank you for your error report!'))}</b>
-        <p class="rc-p" style="margin:6px 0 4px;font-size:12.5px;line-height:1.45;opacity:.92">${esc(tr('You sent an error from Nothi Toolkit. It helped a lot: the problems people reported should now be fixed in this version (3.5.1).'))}</p>
+        <p class="rc-p" style="margin:6px 0 4px;font-size:12.5px;line-height:1.45;opacity:.92">${esc(tr('You sent an error from uitoolkit. It helped a lot: the problems people reported should now be fixed in this version (3.5.1).'))}</p>
         <small class="rc-p">${esc(tr('If something still goes wrong, send it again: every report is read.'))}</small>
         <div class="rc-nav"><span></span><button class="b main" id="tkOk">${esc(tr('Got it'))}</button></div>`;
       const close = () => { c.hidden = true; };
@@ -7794,7 +7813,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       c.hidden = false;
     } catch { /* never in the way */ }
   }
-  if (IS_RSV && NODE && WIN === 'main') { try { const g = nreq('path').join(nlDir('Resolve'), 'nothi-gap.png'); if (!nreq('fs').existsSync(g)) nreq('fs').writeFileSync(g, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAFVN1rQAAAAAElFTkSuQmCC', 'base64')); } catch { /* read-only */ } }
+  if (IS_RSV && NODE && WIN === 'main') { try { const g = nreq('path').join(nlDir('Resolve'), 'uitoolkit-gap.png'); if (!nreq('fs').existsSync(g)) nreq('fs').writeFileSync(g, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAFVN1rQAAAAAElFTkSuQmCC', 'base64')); } catch { /* read-only */ } }
   
   if ($('#btnSearch')) $('#btnSearch').remove();
   $('#btnTabSettings').innerHTML = ICON.sliders; $('#btnMenu').innerHTML = ICON.menu; $('#palIcon').innerHTML = ICON.search;
@@ -7810,7 +7829,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   $('#stUpd').addEventListener('click', openUpdate);
   if (WIN === 'main') { setTimeout(checkUpdate, 3000); setInterval(checkUpdate, 10 * 60e3); }
   full = fitsAll();
-  if (WIN !== 'main') { beat_(); document.body.classList.add('subwin'); addEventListener('beforeunload', () => { try { if (SFILE) require('fs').unlinkSync(aliveFile(WIN)); else localStorage.removeItem('nothi-alive-' + WIN); } catch { /* gone */ } }); }
+  if (WIN !== 'main') { beat_(); document.body.classList.add('subwin'); addEventListener('beforeunload', () => { try { if (SFILE) require('fs').unlinkSync(aliveFile(WIN)); else localStorage.removeItem('uitoolkit-alive-' + WIN); } catch { /* gone */ } }); }
   renderTabs(); render(); registerHotkey(); initSysmon(); initCalm();
   if (CEP) host('nt_hostVersion').then((r) => { if (!r || !r.ok || !(r.v >= HOST_V)) hostOutdated(); });
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
@@ -7831,5 +7850,5 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   addEventListener('blur', () => { outside = true; });
   addEventListener('focus', used);
   setTimeout(pollNow, 1800); setInterval(() => { if (!outside && !document.hidden && Date.now() - usedAt < 4000) pollNow(); }, 1500);
-  window.__nothi = { _rate: { tick: rateTick, show: showRate, flush: rateFlush }, go, openPal, analyze, status, setSize, showUpdate, showGuide, hideGuide, play, stop, doSnap, openOptions: () => $('#btnTabSettings').click(), openMenu: () => $('#btnMenu').click() };
+  window.__uitoolkit = { _rate: { tick: rateTick, show: showRate, flush: rateFlush }, go, openPal, analyze, status, setSize, showUpdate, showGuide, hideGuide, play, stop, doSnap, openOptions: () => $('#btnTabSettings').click(), openMenu: () => $('#btnMenu').click() };
 })();
