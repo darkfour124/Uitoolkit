@@ -12,11 +12,11 @@
     catch (e) { return e.code === 'ENOENT' ? { last: 0, projects: {} } : null; } // never overwrite a file that cannot be read
   };
   const save = (d) => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(d)); } catch (e) { /* next tick */ } };
-  const fmt = (ms) => { const m = Math.floor(ms / 60e3); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+  const fmt = (ms) => { const t = Math.floor(ms / 1000), two = (n) => String(n).padStart(2, '0'); return `${Math.floor(t / 3600)}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}`; };
 
   const btn = document.createElement('button');
   btn.style.cssText = 'flex:none;color:inherit;font:inherit;font-variant-numeric:tabular-nums';
-  btn.textContent = '⏱ 0:00';
+  btn.textContent = '⏱ 0:00:00';
   document.getElementById('status').appendChild(btn);
 
   const box = document.createElement('div');
@@ -53,5 +53,5 @@
     d.last = now; save(d);
     btn.textContent = `${idle ? '⏸' : '⏱'} ${fmt(d.projects[name] || 0)}`;
     btn.title = `${path.basename(name)} · click: all projects`;
-  }), 5000);
+  }), 1000);
 })();

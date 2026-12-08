@@ -3224,8 +3224,23 @@ function nt_ffxPreview(a) {
       if (!f.exists) { res = nt_err('NOT_FOUND'); }
       else {
         if (a.compId) { try { src = app.project.itemByID(Number(a.compId)); } catch (eS) { src = null; } }
+        // 2) the frame as a PNG
+        if (!ok && src && a.frameFile) {
+          step = 'save the frame';
+          try {
+            ff = new File(a.frameFile);
+            if (!ff.exists) { src.saveFrameToPng(tt, ff); for (k = 0; k < 80 && !(ff.exists && ff.length > 0); k++) { $.sleep(100); } }
+            if (!ff.exists) { throw new Error('the frame file was not written'); }
+            step = 'import the frame'; ft = app.project.importFile(new ImportOptions(ff));
+            step = 'add the frame as a layer'; layer = comp.layers.add(ft);
+            sc = Math.max(W / ft.width, H / ft.height) * 100;
+            layer.property('Transform').property('Scale').setValue([sc, sc]);
+            layer.property('Transform').property('Position').setValue([W / 2, H / 2]);
+            step = 'put the preset on the frame'; comp.time = 0; layer.applyPreset(f); ok = true; via = 'frame';
+          } catch (e1f) { why += (why ? ' | ' : '') + step + ': ' + String(e1f.message || e1f).substr(0, 110); try { layer.remove(); } catch (e1g) {} layer = null; }
+        }
         // 1) the composition that is on the screen
-        if (src) {
+        if (!ok && src) {
           step = 'add the composition as a layer';
           try {
             layer = comp.layers.add(src);
@@ -3246,21 +3261,6 @@ function nt_ffxPreview(a) {
             }
             step = 'put the preset on it'; comp.time = 0; layer.applyPreset(f); ok = true; via = 'live';
           } catch (e0) { why = step + ': ' + String(e0.message || e0).substr(0, 140) + (e0.line ? ' @' + e0.line : ''); try { layer.remove(); } catch (e0b) {} layer = null; }
-        }
-        // 2) the frame as a PNG
-        if (!ok && src && a.frameFile) {
-          step = 'save the frame';
-          try {
-            ff = new File(a.frameFile);
-            if (!ff.exists) { src.saveFrameToPng(tt, ff); for (k = 0; k < 80 && !ff.exists; k++) { $.sleep(100); } }
-            if (!ff.exists) { throw new Error('the frame file was not written'); }
-            step = 'import the frame'; ft = app.project.importFile(new ImportOptions(ff));
-            step = 'add the frame as a layer'; layer = comp.layers.add(ft);
-            sc = Math.max(W / ft.width, H / ft.height) * 100;
-            layer.property('Transform').property('Scale').setValue([sc, sc]);
-            layer.property('Transform').property('Position').setValue([W / 2, H / 2]);
-            step = 'put the preset on the frame'; comp.time = 0; layer.applyPreset(f); ok = true; via = 'frame';
-          } catch (e1f) { why += (why ? ' | ' : '') + step + ': ' + String(e1f.message || e1f).substr(0, 110); try { layer.remove(); } catch (e1g) {} layer = null; }
         }
         // 3) a text layer (text animators)
         if (!ok) {

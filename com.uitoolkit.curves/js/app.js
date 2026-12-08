@@ -5879,13 +5879,14 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     if (!SFILE) return status('Previews need the settings folder', 'err');
     const todo = only ? [only] : ffxList.filter((it) => (all ? !it.prev || it.prev.kind === 'frames' : (!it.prev && !ffxState.bad.includes(it.key)) || ffxStale(it)));
     if (!todo.length) return status('Every preset already has a preview. Right-click the button: “Remake all previews”', 'done');
+    const scrollWas = $('#view').scrollTop; // the progress screen is short, so the list position is kept here
     ffxJob = { cancel: false, i: 0, n: todo.length, msg: 'Starting…' }; render();
     let made = 0, fail = 0, stop = '', fr = null, note = '', why1 = ''; const by = { frame: 0, text: 0, shape: 0 };
     if (ffxState.frame !== false) {
       ffxJob.msg = 'Looking at the composition on the screen…'; ffxBar();
       const r = await host('nt_ffxSource');
       if (r && r.ok) fr = { id: r.id, w: r.w, h: r.h, t: r.t, file: path.join(ffxRoot(), `uitoolkit_frame_${Date.now()}.png`) };
-      else if (r && /EvalScript/i.test(String(r.error))) { ffxJob = null; hostOutdated(); render(); return; }
+      else if (r && /EvalScript/i.test(String(r.error))) { ffxJob = null; hostOutdated(); render(); $('#view').scrollTop = scrollWas; return; }
       else note = r && r.error === 'NO_COMP' ? ' · no composition is active, so text was used' : ` · the composition could not be read (${r && r.error ? r.error : 'no answer'}), so text was used`;
     }
     try { fs.mkdirSync(ffxRoot(), { recursive: true }); } catch { /* checked per preset */ }
@@ -5907,6 +5908,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     const onText = by.text + by.shape;
     status(stop || `${cancelled ? 'Stopped' : 'Previews done'} · ${plural(made, 'preview')} made${by.frame ? ` · ${by.frame} on the current frame` : ''}${onText ? ` · ${onText} on text${fr ? ' because the frame did not work (the reason is under the search)' : ''}` : ''}${fail ? ` · ${fail} could not be made` : ''}${note}`, stop || fail || cancelled || (fr && onText) ? 'err' : 'done');
     render();
+    if (shown('presets')) $('#view').scrollTop = scrollWas;
   }
   // removes only the previews made here, never the pictures / GIFs / videos next to the presets
   function ffxReset(only) {
