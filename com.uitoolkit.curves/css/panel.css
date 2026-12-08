@@ -332,14 +332,14 @@ body.xs .bgrid .b .lbl { display: none; }
 .ct.fill .t svg { width: var(--ic, 22px); height: var(--ic, 22px); }
 .ct.fill .t span { font-size: var(--lf, 11px); }
 #view[data-tab="layers"] > .row { flex: 1; min-height: 0; }
-#view[data-tab="layers"] .anchor { width: min(46%, calc(100vh - var(--bar-h) - 56px)); height: auto; aspect-ratio: 1 / 1; align-self: start; }
+#view[data-tab="layers"] .anchor { width: min(46%, calc(100vh / var(--ui, 1) - var(--bar-h) - 56px)); height: auto; aspect-ratio: 1 / 1; align-self: start; }
 #view[data-tab="layers"] .anchor i { width: 10px; height: 10px; }
 #view[data-tab="layers"] .bgrid { grid-auto-rows: minmax(var(--btn-h), 1fr); align-content: stretch; }
 #view[data-tab="layers"] .bgrid .b { height: 100%; flex-direction: column; justify-content: center; gap: 6px; }
 #view[data-tab="layers"] .bgrid .b svg { width: calc(var(--ic-btn) + 4px); height: calc(var(--ic-btn) + 4px); }
 #view[data-tab="style"] .pair { flex: 1; min-height: 60px; max-height: 260px; }
 #view[data-tab="style"] .pair .b { height: 100%; }
-#view[data-tab="curves"] .ce-g { height: clamp(96px, calc(100vh - var(--bar-h) - 260px), 520px); }
+#view[data-tab="curves"] .ce-g { height: clamp(96px, calc(100vh / var(--ui, 1) - var(--bar-h) - 260px), 520px); }
 #view[data-tab="beat"] .seg { flex: 1; min-width: 0; }
 #view[data-tab="beat"] .seg button { flex: 1; justify-content: center; min-width: 0; }
 body.xs #view[data-tab="beat"] .seg button span { display: none; }
@@ -561,7 +561,7 @@ body.has-bg { background: var(--bg); }
 .ck-grid span { color: var(--muted); white-space: nowrap; }
 .ck-grid b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .ck-more { color: var(--dim); font-size: 10px; }
-#view[data-tab="curves"].ck-on .ce-g { height: clamp(90px, calc(100vh - var(--bar-h) - 430px), 520px); }
+#view[data-tab="curves"].ck-on .ce-g { height: clamp(90px, calc(100vh / var(--ui, 1) - var(--bar-h) - 430px), 520px); }
 /* Amharic (Ge'ez script): the panel fonts don't have it, so use the system's Ethiopic fonts (2.0.4) */
 html:lang(am) { --font: Inter, 'Ebrima', 'Nyala', 'Kefa', 'Noto Sans Ethiopic', -apple-system, 'Segoe UI', sans-serif; --disp: Jakarta, Inter, 'Ebrima', 'Nyala', 'Kefa', 'Noto Sans Ethiopic', -apple-system, sans-serif; }
 #ceRow #ceRead { flex: 0 1 auto; min-width: 34px; }

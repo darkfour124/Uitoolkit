@@ -425,24 +425,26 @@
     const tp = document.getElementById('tip'); if (tp) tp.classList.remove('show');
     $$('.ib').forEach((b) => b.classList.toggle('on', b === anchorBtn));
     bind && bind(pop);
+    if (anchorBtn && anchorBtn.id === 'btnTabSettings' && window.__uiSize) window.__uiSize(pop, () => placePop(anchorBtn));
   }
+  const uiZ = () => Number(document.documentElement.style.zoom) || 1; // interface size
   function placePop(anchor) {
-    const vw = window.innerWidth, vh = window.innerHeight, sp = store.get('popPos', null), w = Math.min(250, vw - 8);
+    const z = uiZ(), vw = window.innerWidth / z, vh = window.innerHeight / z, sp = store.get('popPos', null), w = Math.min(250, vw - 8);
     pop.style.width = `${w}px`;
     let l, t;
     if (sp && Number.isFinite(sp.l) && Number.isFinite(sp.t)) { l = sp.l; t = sp.t; }
-    else { const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 6, bottom: 34 }; l = r.left; t = r.bottom + 6; }
+    else { const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 6, bottom: 34, width: 0 }; const k = r.width && anchor.offsetWidth ? r.width / anchor.offsetWidth : 1; l = r.left / k; t = r.bottom / k + 6; }
     l = Math.max(4, Math.min(vw - w - 4, l)); t = Math.max(4, Math.min(vh - 80, t));
     pop.style.left = `${l}px`; pop.style.top = `${t}px`; pop.style.right = 'auto'; pop.style.maxHeight = `${Math.max(120, vh - t - 8)}px`;
   }
   pop.addEventListener('mousedown', (e) => {
     const g = e.target.closest && e.target.closest('.pop-grab'); if (!g || e.button !== 0) return;
-    e.preventDefault(); const r = pop.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    e.preventDefault(); const z = uiZ(), dx = e.clientX / z - pop.offsetLeft, dy = e.clientY / z - pop.offsetTop;
     const mv = (ev) => {
-      const l = Math.max(2, Math.min(window.innerWidth - pop.offsetWidth - 2, ev.clientX - dx)), t = Math.max(2, Math.min(window.innerHeight - 60, ev.clientY - dy));
-      pop.style.left = `${l}px`; pop.style.top = `${t}px`; pop.style.maxHeight = `${Math.max(120, window.innerHeight - t - 8)}px`;
+      const l = Math.max(2, Math.min(window.innerWidth / z - pop.offsetWidth - 2, ev.clientX / z - dx)), t = Math.max(2, Math.min(window.innerHeight / z - 60, ev.clientY / z - dy));
+      pop.style.left = `${l}px`; pop.style.top = `${t}px`; pop.style.maxHeight = `${Math.max(120, window.innerHeight / z - t - 8)}px`;
     };
-    const up = () => { document.removeEventListener('mousemove', mv, true); document.removeEventListener('mouseup', up, true); const r2 = pop.getBoundingClientRect(); store.set('popPos', { l: Math.round(r2.left), t: Math.round(r2.top) }); };
+    const up = () => { document.removeEventListener('mousemove', mv, true); document.removeEventListener('mouseup', up, true); const r2 = { left: pop.offsetLeft, top: pop.offsetTop }; store.set('popPos', { l: Math.round(r2.left), t: Math.round(r2.top) }); };
     document.addEventListener('mousemove', mv, true); document.addEventListener('mouseup', up, true);
   });
   pop.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('.pop-grab')) { store.set('popPos', null); placePop(popFor); } });
@@ -5802,7 +5804,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       const dest = $('#colDest', v);
       if (dest) dest.addEventListener('click', () => {
         if (!(NODE && window.cep && window.cep.fs && window.cep.fs.showOpenDialog)) return status('Choosing a folder works inside After Effects', 'err');
-        const r = window.cep.fs.showOpenDialog(false, true, 'Where should the copies go?', orgState.dest || '', null);
+        const r = (window.cep.fs.showOpenDialogEx || window.cep.fs.showOpenDialog)(false, true, 'Where should the copies go?', orgState.dest || '', null);
         let f = ((r && r.data) || [])[0]; if (!f) return;
         if (/^file:/i.test(f)) f = decodeURIComponent(f.replace(/^file:\/\/(localhost)?/i, ''));
         if (!IS_MAC) f = f.replace(/^\/([A-Za-z]:)/, '$1');
@@ -5979,7 +5981,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       }
       const choose = () => {
         if (!(window.cep && window.cep.fs && window.cep.fs.showOpenDialog)) return status('Choosing a folder works inside After Effects', 'err');
-        const r = window.cep.fs.showOpenDialog(false, true, 'The folder with your animation presets (.ffx)', ffxState.dir || '', null);
+        const r = (window.cep.fs.showOpenDialogEx || window.cep.fs.showOpenDialog)(false, true, 'The folder with your animation presets (.ffx)', ffxState.dir || '', null);
         let f = ((r && r.data) || [])[0]; if (!f) return;
         if (/^file:/i.test(f)) f = decodeURIComponent(f.replace(/^file:\/\/(localhost)?/i, ''));
         if (!IS_MAC) f = f.replace(/^\/([A-Za-z]:)/, '$1');

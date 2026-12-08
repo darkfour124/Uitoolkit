@@ -3184,6 +3184,7 @@ function nt_ffxApply(a) {
     f = new File(a.path);
     if (!f.exists) return nt_err('NOT_FOUND');
     for (i = 0; i < layers.length; i++) { try { layers[i].applyPreset(f); done++; } catch (e) { failed++; } }
+    try { comp.openInViewer(); } catch (eV) {} // applyPreset can jump to another composition
     return nt_ok({ layers: done, failed: failed });
   });
 }
@@ -3212,7 +3213,9 @@ function nt_keySpan(group, keys) {
   }
 }
 function nt_ffxPreview(a) {
-  var comp = null, W = a.w || 320, H = a.h || 180, dur = a.dur || 3, n = a.count || 8, i, k, ok = false, layer = null, saved = 0, res, f, src = null, sc, tr, ft = null, ff, via = '', why = '', step = '', tt = a.t || 0;
+  var comp = null, W = (a.w || 320) * 4, H = (a.h || 180) * 4, dur = a.dur || 3, n = a.count || 8, i, k, ok = false, layer = null, saved = 0, res, f, src = null, sc, tr, ft = null, ff, via = '', why = '', step = '', tt = a.t || 0;
+  var was = null;
+  try { was = app.project.activeItem; } catch (eW) {}
   try {
     if (!app.project) return nt_err('NO_PROJECT');
     app.beginUndoGroup('uitoolkit: preview');
@@ -3220,6 +3223,7 @@ function nt_ffxPreview(a) {
     if (typeof comp.saveFrameToPng !== 'function') { res = nt_err('NO_SAVEFRAME'); }
     else {
       comp.bgColor = [0.04, 0.04, 0.06];
+      comp.resolutionFactor = [4, 4]; // quarter resolution: effects have far fewer pixels to work on
       f = new File(a.path);
       if (!f.exists) { res = nt_err('NOT_FOUND'); }
       else {
@@ -3231,7 +3235,11 @@ function nt_ffxPreview(a) {
             ff = new File(a.frameFile);
             if (!ff.exists) { src.saveFrameToPng(tt, ff); for (k = 0; k < 80 && !(ff.exists && ff.length > 0); k++) { $.sleep(100); } }
             if (!ff.exists) { throw new Error('the frame file was not written'); }
-            step = 'import the frame'; ft = app.project.importFile(new ImportOptions(ff));
+            step = 'import the frame';
+            // the file can exist while After Effects is still writing it: try again for a few seconds
+            for (k = 0; k < 30 && !ft; k++) {
+              try { ft = app.project.importFile(new ImportOptions(ff)); } catch (eI) { if (k === 29) { ff.remove(); throw eI; } $.sleep(200); }
+            }
             step = 'add the frame as a layer'; layer = comp.layers.add(ft);
             sc = Math.max(W / ft.width, H / ft.height) * 100;
             layer.property('Transform').property('Scale').setValue([sc, sc]);
@@ -3292,13 +3300,13 @@ function nt_ffxPreview(a) {
             t0 = Math.max(0, keys.a); span = Math.min(keys.b, t0 + 8) - t0;
           }
           if (span > 0) {
-            n = Math.max(6, Math.min(16, Math.round(span * 12)));
+            n = Math.max(5, Math.min(10, Math.round(span * 8)));
             if (t0 + span + 0.1 > comp.duration) { comp.duration = t0 + span + 0.1; try { layer.outPoint = comp.duration; } catch (eD) {} }
           } else { n = 1; }
           for (i = 0; i < n; i++) {
             var out = new File(a.dir + '/f' + i + '.png'); comp.saveFrameToPng(n > 1 ? t0 + (span * i) / (n - 1) : 0, out);
             // the PNG is written in the background: wait for it before the composition is removed
-            for (k = 0; k < 160 && !(out.exists && out.length > 0); k++) { $.sleep(50); }
+            for (k = 0; k < 600 && !(out.exists && out.length > 0); k++) { $.sleep(15); }
             if (!(out.exists && out.length > 0)) { break; }
             saved++;
           }
@@ -3310,6 +3318,11 @@ function nt_ffxPreview(a) {
   try { if (comp) comp.remove(); } catch (e4) {}
   try { if (ft) ft.remove(); } catch (e5) {}
   try { app.endUndoGroup(); } catch (e6) {}
+  // back to the composition you were in
+  try {
+    if (!(was instanceof CompItem) && a.compId) { was = app.project.itemByID(Number(a.compId)); }
+    if (was instanceof CompItem) { was.openInViewer(); }
+  } catch (eB) {}
   return res;
 }
 // the panel asks this at start: After Effects keeps the first copy of this file until it is restarted

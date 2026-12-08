@@ -3,6 +3,7 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
     <Extension Id="com.uitoolkit.curves.panel" Version="3.5.1" />
+    <Extension Id="com.uitoolkit.curves.tools" Version="3.5.1" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -32,6 +33,35 @@
         <UI>
           <Type>Panel</Type>
           <Menu>uitoolkit</Menu>
+          <Geometry>
+            <Size><Height>340</Height><Width>340</Width></Size>
+            <MinSize><Height>160</Height><Width>200</Width></MinSize>
+            <MaxSize><Height>2400</Height><Width>900</Width></MaxSize>
+          </Geometry>
+          <Icons>
+            <Icon Type="Normal">./img/icon.png</Icon>
+            <Icon Type="RollOver">./img/icon.png</Icon>
+            <Icon Type="DarkNormal">./img/icon.png</Icon>
+            <Icon Type="DarkRollOver">./img/icon.png</Icon>
+          </Icons>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+    <Extension Id="com.uitoolkit.curves.tools">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./tools.html</MainPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>uitoolkit Tools</Menu>
           <Geometry>
             <Size><Height>340</Height><Width>340</Width></Size>
             <MinSize><Height>160</Height><Width>200</Width></MinSize>
