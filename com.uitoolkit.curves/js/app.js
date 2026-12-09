@@ -6019,6 +6019,15 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       const qEl = $('#pstQ', v); qEl.addEventListener('keydown', (e) => e.stopPropagation()); qEl.addEventListener('input', () => { ffxQuery = qEl.value; ffxLimit = 60; ffxGrid(v); });
       $$('[data-pc]', v).forEach((b) => b.addEventListener('click', () => { ffxState.cat = b.dataset.pc; ffxLimit = 60; ffxSave(); $$('[data-pc]', v).forEach((x) => x.classList.toggle('on', x === b)); ffxGrid(v); }));
       $('#pstMore', v).addEventListener('click', () => { ffxLimit += 60; ffxGrid(v); });
+      const pg = $('.pst-grid', v), pCols = () => store.get('pstCols', 0);
+      const pApply = () => { if (pCols()) pg.style.gridTemplateColumns = `repeat(${pCols()}, minmax(0, 1fr))`; };
+      pApply();
+      pg.addEventListener('wheel', (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        const now = pCols() || getComputedStyle(pg).gridTemplateColumns.split(' ').length || 2;
+        store.set('pstCols', Math.max(1, Math.min(8, now + (e.deltaY < 0 ? -1 : 1)))); pApply();
+      }, { passive: false });
       ffxGrid(v);
     },
   };

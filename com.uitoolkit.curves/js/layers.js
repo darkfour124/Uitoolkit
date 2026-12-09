@@ -120,14 +120,14 @@
   }
 
   const style = document.createElement('style');
-  style.textContent = '#qlPage{flex:1;min-height:0;overflow:auto;padding:12px 10px;color:#e8e8ea;font-size:11px}#qlPage[hidden]{display:none}'
+  style.textContent = '#qlPage{flex:1;min-height:0;overflow:auto;padding:calc(12px*var(--k,1)) calc(10px*var(--k,1));color:#e8e8ea;font-size:calc(11px*var(--k,1))}#qlPage[hidden]{display:none}#qlPage::-webkit-scrollbar{display:none}'
     + '#qlPage h3{margin:0;font-size:14px}#qlPage h4{margin:4px 0 10px;font-size:9px;letter-spacing:.12em;color:#777;font-weight:600}'
-    + '#qlPage .q-g{display:flex;gap:8px;align-items:stretch}#qlPage .q-l{display:grid;grid-template-columns:repeat(3,34px);grid-auto-rows:34px;gap:5px;align-content:start}'
+    + '#qlPage .q-g{display:flex;gap:8px;align-items:stretch}#qlPage .q-l{display:grid;grid-template-columns:repeat(3,calc(34px*var(--k,1)));grid-auto-rows:calc(34px*var(--k,1));gap:5px;align-content:start}'
     + '#qlPage .q-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}#qlPage .q-row{flex:1;display:flex;align-items:stretch;gap:5px;margin:0;padding:0}'
     + '#qlPage button{font:inherit;color:inherit;background:linear-gradient(#222226,#1b1b1e);border:1px solid #2e2e33;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;padding:0}'
     + '#qlPage button:hover{border-color:var(--on,#ff1744);background:#27272c}#qlPage button:active{transform:scale(.96)}'
     + '#qlPage .q-big{flex:1;min-width:0;justify-content:flex-start;padding:0 12px;white-space:nowrap;overflow:hidden}#qlPage .q-big svg{flex:none;opacity:.7}'
-    + '#qlPage .q-wide{grid-column:1/4}#qlPage .q-dot,#qlPage .q-gap{width:34px;flex:none}#qlPage .q-dot i{width:12px;height:12px;border-radius:50%}'
+    + '#qlPage .q-wide{grid-column:1/4}#qlPage .q-dot,#qlPage .q-gap{width:calc(34px*var(--k,1));flex:none}#qlPage .q-dot i{width:12px;height:12px;border-radius:50%}'
     + '#qlPage .q-o{display:flex;gap:6px;margin-top:10px}#qlPage .q-o label{padding:7px 14px;border-radius:20px;border:1px solid #2e2e33;cursor:pointer;color:#888}'
     + '#qlPage .q-o input{display:none}#qlPage .q-o label.sel{border-color:var(--on,#ff1744);color:#fff}';
   document.head.appendChild(style);
@@ -141,7 +141,7 @@
   const page = document.createElement('div');
   page.id = 'qlPage';
   page.hidden = true;
-  page.innerHTML = '<h3>General Tools</h3><h4>ANCHOR &amp; ALIGN</h4><div class="q-g"><div class="q-l">'
+  page.innerHTML = '<div class="q-g"><div class="q-l">'
     + [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<button data-a="${i}" title="Anchor point">•</button>`).join('')
     + ALIGN.map(([i, x, y, t]) => `<button data-x="${x}" data-y="${y}" title="${t}">${i}</button>`).join('')
     + '<button class="q-wide" data-w="paste">' + svg(IC.paste) + 'Paste Image</button></div><div class="q-r">'
@@ -198,10 +198,14 @@
     show();
   };
   let size = get('zoom', 100); // a number, or 'auto'
+  // The size is made of the panel's own size variables (no CSS zoom): the mouse keeps working everywhere
+  const BASE = { '--bar-h': 42, '--tab-h': 30, '--tab-w': 38, '--ic-tab': 18, '--ic-bar': 17, '--ic-tile': 22, '--tile-min': 66, '--tile-fs': 11, '--ic-btn': 16, '--btn-h': 30, '--fs': 12 };
   const apply = () => {
-    const z = (size === 'auto' ? Math.max(80, Math.min(125, Math.round(window.screen.height / 1080 * 20) * 5)) : size) / 100;
-    document.documentElement.style.zoom = z;
-    document.documentElement.style.setProperty('--ui', z);
+    const k = (size === 'auto' ? Math.max(80, Math.min(125, Math.round(window.screen.height / 1080 * 20) * 5)) : size) / 100;
+    const st = document.body.style;
+    Object.keys(BASE).forEach((n) => st.setProperty(n, Math.round(BASE[n] * k * 10) / 10 + 'px'));
+    st.setProperty('--k', k);
+    document.documentElement.style.zoom = '';
   };
   apply();
   window.__uiSize = (host, resized) => {
