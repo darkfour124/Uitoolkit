@@ -1,4 +1,4 @@
-/* Tools tab: layers, anchor, align, fit, paste image, organize project, panel size. */
+/* Tools tab: layers (null, adjustment, camera, solid, text), anchor, align, fit, SpeedX, panel size. */
 (function () {
   'use strict';
   const cep = window.__adobe_cep__;
@@ -9,7 +9,7 @@
 
   // runs inside After Effects (ES3)
   function make(type, parent, three, label, rgb) {
-    var c = app.project.activeItem, sel, i, L, top = null, a = 1e9, b = -1e9, j, inSel;
+    var c = app.project.activeItem, sel, i, L, top = null, a = 1e9, b = -1e9, j, inSel, td, doc;
     if (!(c instanceof CompItem)) { return 'Open a composition first'; }
     sel = c.selectedLayers.slice(0);
     for (i = 0; i < sel.length; i++) {
@@ -20,6 +20,11 @@
     try {
       if (type === 'null') { L = c.layers.addNull(c.duration); }
       else if (type === 'camera') { L = c.layers.addCamera('Camera', [c.width / 2, c.height / 2]); }
+      else if (type === 'text') {
+        L = c.layers.addText('Text');
+        L.property('ADBE Transform Group').property('ADBE Position').setValue([c.width / 2, c.height / 2]);
+        td = L.property('ADBE Text Properties').property('ADBE Text Document'); doc = td.value; doc.justification = ParagraphJustification.CENTER_JUSTIFY; td.setValue(doc);
+      }
       else {
         L = c.layers.addSolid(type === 'adj' ? [1, 1, 1] : rgb, type === 'adj' ? 'Adjustment' : 'Solid', c.width, c.height, c.pixelAspect, c.duration);
         if (type === 'adj') { L.adjustmentLayer = true; }
@@ -97,25 +102,172 @@
     app.endUndoGroup();
     return skip ? 'Done: ' + n + ', skipped: ' + skip : '';
   }
-  function place(path) {
-    var c = app.project.activeItem, item;
-    app.beginUndoGroup('Paste image');
-    item = app.project.importFile(new ImportOptions(new File(path)));
-    if (c instanceof CompItem) { c.layers.add(item); }
+  // SpeedX: the effect on the selected layers, Frame Number keyed over the length of each clip (ES3)
+  // Returns 'OK|done|missing|frames|fps|note' or 'ERR:reason'
+  function spxRun(preset) {
+    var comp = app.project.activeItem, sel, i, n, L, fx, eff, done = 0, missing = 0, notes = [], frames, fps, mn = null, f, e;
+    if (!(comp instanceof CompItem)) { return 'ERR:Open a composition first'; }
+    sel = comp.selectedLayers;
+    if (!sel.length) { return 'ERR:Select a layer first'; }
+    fps = comp.frameRate;
+    var seen = [], pr, t0, t1, src, sf, detail = '', sr, off = [], sfps;
+    // the visible part of the layer, but not past the end of what its source really contains: a layer can be longer
+    // than its precomp / footage (the rest is empty), and Frame Number has nothing to show after the last source frame.
+    // The end is cut where the source ends, so the speed stays 1:1 and the last key sits on the last frame.
+    function clipSpan(layer) {
+      var a = layer.inPoint, b = layer.outPoint, k = Math.abs(layer.stretch / 100) || 1, d = 0, e;
+      try { if (layer.source && layer.source.duration > 0) { d = layer.source.duration; } } catch (ex) { d = 0; }
+      if (d > 0 && !layer.timeRemapEnabled) {
+        e = layer.startTime + d * k;
+        if (e < b - 1e-6 && e > a) { b = e; }
+      }
+      return [a, b];
+    }
+
+    // frame rate of what the layer plays: a comp or a video (an image / shape / text has none: the comp rate is used)
+    function srcFps(layer, def) {
+      var r = 0;
+      try { r = layer.source.frameRate; } catch (ex) { r = 0; }
+      if (!(r > 0)) { try { r = layer.source.mainSource.conformFrameRate; } catch (ex2) { r = 0; } }
+      return r > 0 ? r : def;
+    }
+
+    function findEff(layer) {
+      var fxs = layer.property('ADBE Effect Parade'), k, p;
+      if (!fxs) { return null; }
+      for (k = 1; k <= fxs.numProperties; k++) {
+        p = fxs.property(k);
+        if (/speedx/i.test(p.name) || /speedx/i.test(p.matchName)) { return p; }
+      }
+      return null;
+    }
+    // an installed effect called SpeedX is looked up lazily (walking app.effects takes a minute), only when the
+    // preset is not available and a layer has no effect yet
+    var mnTried = false;
+    function installedMatchName() {
+      if (mnTried) { return mn; }
+      mnTried = true;
+      try {
+        for (var q = 0; q < app.effects.length; q++) {
+          if (/^speedx$/i.test(app.effects[q].displayName)) { mn = app.effects[q].matchName; break; }
+        }
+      } catch (e1) { mn = null; }
+      return mn;
+    }
+
+    app.beginUndoGroup('SpeedX');
+    for (i = 0; i < sel.length; i++) {
+      L = sel[i];
+      try {
+        fx = L.property('ADBE Effect Parade');
+        if (!fx) { continue; } // camera, light...
+        eff = findEff(L);
+        // the plug-in's own match name (read from SpeedX.aex): instant, no search through app.effects
+        if (!eff) { try { eff = fx.addProperty('Vimager SpeedX'); } catch (e0) { eff = null; } }
+        if (!eff && preset) {
+          f = new File(preset);
+          if (f.exists) { try { L.applyPreset(f); } catch (e3) { notes.push('preset: ' + e3.message); } eff = findEff(L); }
+        }
+        if (!eff && installedMatchName()) { try { eff = fx.addProperty(mn); } catch (e2) { eff = null; } }
+        if (!eff) { missing++; continue; }
+        try { if (eff.enabled) { eff.enabled = false; off.push(eff); } } catch (ex1) { /* cannot switch it off */ }
+
+        // the checkbox "Timing: Frame Number" and the slider "Frame Number"
+        var cb = null, sl = null, p;
+        for (n = 1; n <= eff.numProperties; n++) {
+          p = eff.property(n);
+          if (p.propertyType !== PropertyType.PROPERTY) { continue; }
+          if (/^timing$/i.test(p.name)) { cb = p; }
+          else if (/frame\s*number/i.test(p.name)) { if (p.hasMax && p.maxValue <= 1 && !cb) { cb = p; } else if (!sl) { sl = p; } }
+        }
+        if (!sl) { notes.push(L.name + ': no "Frame Number" slider in the effect'); continue; }
+        if (cb) { try { cb.setValue(1); } catch (e4) { notes.push('checkbox: ' + e4.message); } }
+        while (sl.numKeys > 0) { sl.removeKey(1); }
+        try { sl.expression = ''; } catch (e5) { /* none */ }
+        pr = clipSpan(L); t0 = pr[0]; t1 = pr[1]; // over the length of the clip
+        // the out point is the border after the last frame: the last frame that really exists is one comp frame earlier
+        t1 = t1 - 1 / fps;
+        if (t1 < t0) { t1 = t0; }
+        // Frame Number counts frames of the layer's SOURCE (a precomp of 23.976 fps inside a 20 fps comp is counted in 23.976),
+        // for the stretch the source time covered by the layer is the visible time / stretch
+        sfps = srcFps(L, fps);
+        // counted in frames of the composition (what the timeline shows), whatever fps the precomp has inside;
+        // t1 already is the last existing frame, the partial frame of a layer that does not end on a frame is not counted
+        frames = Math.floor((t1 - t0) * fps + 1e-6);
+        if (!detail) { detail = 'layer ' + (Math.round((L.outPoint - L.inPoint) * fps * 100) / 100) + 'f, to the last frame ' + (Math.round((t1 - t0) * fps * 100) / 100) + 'f at ' + fps + ' fps = ' + frames + 'f (source ' + (Math.round(sfps * 1000) / 1000) + ' fps, not used)' + (L.stretch !== 100 ? ', stretch ' + L.stretch + '%' : ''); }
+        sl.setValueAtTime(t0, 0);
+        sl.setValueAtTime(t1, frames);
+        for (pr = 0; pr < seen.length && seen[pr] !== frames; pr++) { /* look */ }
+        if (pr === seen.length) { seen.push(frames); }
+        try {
+          sl.setInterpolationTypeAtKey(1, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+          sl.setInterpolationTypeAtKey(2, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+        } catch (e6) { /* default is fine */ }
+        // Time Remap on (as the reference script does): the layer is no longer tied to the length of its source, the in / out
+        // points stay where they were
+        try {
+          if (L.canSetTimeRemapEnabled && !L.timeRemapEnabled) {
+            pr = [L.inPoint, L.outPoint];
+            L.timeRemapEnabled = true;
+            try { L.outPoint = pr[1]; L.inPoint = pr[0]; } catch (e8) { /* keep what AE did */ }
+          }
+        } catch (e9) { notes.push('time remap: ' + e9.message); }
+        if (sl.hasMax && sl.maxValue < frames) { notes.push('the slider stops at ' + sl.maxValue + ', the clip has ' + frames + ' frames'); }
+        done++;
+      } catch (e7) { notes.push(L.name + ': ' + e7.message); }
+    }
+    for (i = 0; i < off.length; i++) { try { off[i].enabled = true; } catch (ex2) { /* gone */ } }
     app.endUndoGroup();
+    return 'OK|' + done + '|' + missing + '|' + seen.join('/') + '|' + fps + '|' + notes.join('; ') + '|' + detail;
+  }
+  const fs = typeof require === 'function' ? require('fs') : null, path = typeof require === 'function' ? require('path') : null;
+  const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent);
+  const say = (t) => { const m = document.getElementById('stMsg'); if (t && m) { m.textContent = t; m.title = t; } };
+  const run = (fn, ...args) => { if (cep) cep.evalScript(`(${fn.toString()})(${args.map((v) => JSON.stringify(v)).join(',')})`, say); };
+  // where the SpeedX preset (.ffx) may be, when SpeedX is not an installed effect
+  function findPreset() {
+    const saved = get('preset', '');
+    if (saved && fs.existsSync(saved)) return saved;
+    const home = process.env.USERPROFILE || process.env.HOME || '', roots = [];
+    const docs = path.join(home, 'Documents', 'Adobe');
+    try { fs.readdirSync(docs).forEach((d) => { if (/After Effects/i.test(d)) roots.push(path.join(docs, d, 'User Presets')); }); } catch (e) { /* none */ }
+    if (IS_MAC) { try { const a = path.join(home, 'Library', 'Application Support', 'Adobe'); fs.readdirSync(a).forEach((d) => { if (/After Effects/i.test(d)) roots.push(path.join(a, d, 'User Presets')); }); } catch (e) { /* none */ } }
+    try { const ap = decodeURI(cep.getSystemPath('hostApplication')).replace('file:///', IS_MAC ? '/' : ''); roots.push(path.join(path.dirname(ap), 'Presets'), path.join(path.dirname(ap), 'Support Files', 'Presets')); } catch (e) { /* none */ }
+    let found = '';
+    const walk = (dir, depth) => {
+      if (found || depth > 3) return;
+      let names; try { names = fs.readdirSync(dir); } catch (e) { return; }
+      for (const n of names) {
+        const f = path.join(dir, n);
+        if (/speedx.*\.ffx$/i.test(n)) { found = f; return; }
+        let st; try { st = fs.statSync(f); } catch (e) { continue; }
+        if (st.isDirectory()) walk(f, depth + 1);
+        if (found) return;
+      }
+    };
+    roots.forEach((r) => walk(r, 0));
+    return found;
+  }
+  function choosePreset() {
+    try {
+      const r = window.cep.fs.showOpenDialog(false, false, 'The SpeedX preset (.ffx)', get('preset', ''), ['ffx']);
+      if (r && r.err === 0 && r.data && r.data[0]) { set('preset', r.data[0]); return r.data[0]; }
+    } catch (e) { /* cancelled */ }
     return '';
   }
 
-  const say = (t) => { if (t) document.getElementById('stMsg').textContent = t; };
-  const run = (fn, ...args) => { if (cep) cep.evalScript(`(${fn.toString()})(${args.map((v) => JSON.stringify(v)).join(',')})`, say); };
-  function paste() {
-    cep.evalScript('app.project.file ? app.project.file.parent.fsName : ""', (dir) => {
-      const fs = require('fs'), path = require('path');
-      const out = path.join(dir || path.join(process.env.APPDATA, 'uitoolkit'), 'Pasted');
-      try { fs.mkdirSync(out, { recursive: true }); } catch (e) { return say('Cannot create the folder'); }
-      const file = path.join(out, `paste_${Date.now()}.png`);
-      const ps = `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $i=[Windows.Forms.Clipboard]::GetImage(); if($i){$i.Save('${file.replace(/'/g, "''")}',[Drawing.Imaging.ImageFormat]::Png)}`;
-      require('child_process').execFile('powershell', ['-NoProfile', '-STA', '-Command', ps], () => { if (fs.existsSync(file)) run(place, file); else say('No image in the clipboard'); });
+  function speedx() {
+    if (!cep || !fs) return;
+    cep.evalScript(`(${spxRun.toString()})(${JSON.stringify(findPreset())})`, (r) => {
+      if (!r || r.indexOf('OK|') !== 0) { say(r && r.indexOf('ERR:') === 0 ? r.slice(4) : 'SpeedX: ' + (r || 'no answer from After Effects')); return; }
+      const a = r.split('|'), done = +a[1], missing = +a[2];
+      if (done === 0 && missing > 0) {
+        say('SpeedX is not an installed effect and no .ffx was found: choose its file');
+        if (!get('preset', '') && choosePreset()) speedx();
+        return;
+      }
+      // no message with the frame count on success; only problems are reported
+      if (missing || a[5]) { say('SpeedX' + (missing ? ` · ${missing} without the effect` : '') + (a[5] ? ' · ' + a[5] : '')); }
     });
   }
 
@@ -136,7 +288,7 @@
   const colors = get('colors', { null: 1, adj: 14, camera: 4, solid: 2 });
   const svg = (d, fill) => `<svg width="15" height="15" viewBox="0 0 16 16" fill="${fill ? 'currentColor' : 'none'}" stroke="${fill ? 'none' : 'currentColor'}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const ALIGN = [['⇤', 0, -1, 'Left'], ['↔', 1, -1, 'Center horizontally'], ['⇥', 2, -1, 'Right'], ['⤒', -1, 0, 'Top'], ['↕', -1, 1, 'Center vertically'], ['⤓', -1, 2, 'Bottom']];
-  const IC = { null: 'M2.5 2.5h11v11h-11zM2.5 2.5l11 11M13.5 2.5l-11 11', adj: 'M2.5 2.5h11v11h-11zM8 5a3 3 0 100 6 3 3 0 100-6M8 5v6', camera: 'M2 5h3l1.2-2h3.6L11 5h3v8H2zM8 7a2 2 0 100 4 2 2 0 100-4', solid: 'M3 3h10v10H3z', fit: 'M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3', paste: 'M2 3h12v10H2zM2 11l3.5-3.5 3 3L11 8l3 3' };
+  const IC = { null: 'M2.5 2.5h11v11h-11zM2.5 2.5l11 11M13.5 2.5l-11 11', adj: 'M2.5 2.5h11v11h-11zM8 5a3 3 0 100 6 3 3 0 100-6M8 5v6', camera: 'M2 5h3l1.2-2h3.6L11 5h3v8H2zM8 7a2 2 0 100 4 2 2 0 100-4', solid: 'M3 3h10v10H3z', fit: 'M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3', text: 'M3 4h10M8 4v9M6 13h4', speed: 'M2 11.5l3-3.5 2.5 2L10 5l4 3.5M2.5 13.5h11' };
   const row = (t, n) => `<div class="q-row"><button class="q-big" data-t="${t}">${svg(IC[t])}${n}</button><button class="q-dot" data-c="${t}" title="Label color"><i></i></button></div>`;
   const page = document.createElement('div');
   page.id = 'qlPage';
@@ -144,8 +296,8 @@
   page.innerHTML = '<div class="q-g"><div class="q-l">'
     + [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<button data-a="${i}" title="Anchor point">•</button>`).join('')
     + ALIGN.map(([i, x, y, t]) => `<button data-x="${x}" data-y="${y}" title="${t}">${i}</button>`).join('')
-    + '<button class="q-wide" data-w="paste">' + svg(IC.paste) + 'Paste Image</button></div><div class="q-r">'
-    + row('null', 'Null') + row('adj', 'Adjustment Layer') + row('camera', '3D Camera') + row('solid', 'Solid')
+    + '<button class="q-wide" data-w="speedx" title="SpeedX · Puts the effect on the selected clips and keys Frame Number from 0 to the length of each clip in frames of its source (a precomp / video keeps its own fps), over the visible length of its layer. Right-click: choose the SpeedX preset (.ffx)">' + svg(IC.speed) + 'SpeedX</button></div><div class="q-r">'
+    + row('null', 'Null') + row('adj', 'Adjustment Layer') + row('camera', '3D Camera') + row('solid', 'Solid') + row('text', 'Text')
     + '<div class="q-row"><button class="q-big" data-w="fit">' + svg(IC.fit) + 'Fit</button><span class="q-gap"></span></div></div></div>'
     + '<div class="q-o"><label><input type="checkbox" id="qlP"> Parent</label><label><input type="checkbox" id="ql3"> 3D</label></div>';
   // the main panel only takes the interface size from this file
@@ -161,7 +313,7 @@
   pop.style.cssText = 'position:fixed;z-index:70;padding:8px;border-radius:12px;background:#151518;border:1px solid #333;color:#eee;font-size:11px';
   pop.hidden = true;
   document.body.appendChild(pop);
-  const DEF = { null: '#B53838', adj: '#3DA2A5', camera: '#E5BCC9', solid: '#E4D84C' };
+  const DEF = { null: '#B53838', adj: '#3DA2A5', camera: '#E5BCC9', solid: '#E4D84C', text: '#A9A9CA' };
   Object.keys(DEF).forEach((k) => { if (typeof colors[k] !== 'string') colors[k] = DEF[k]; });
   const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
   // After Effects labels are a fixed set: the closest one is used
@@ -236,6 +388,7 @@
   sizeBtn.style.cssText = 'margin-left:auto;padding:0 12px';
   page.querySelector('.q-o').appendChild(sizeBtn);
   sizeBtn.onclick = () => { pop.innerHTML = ''; pop.onclick = null; pop.style.cssText += ';left:8px;right:8px;width:auto;top:40px'; window.__uiSize(pop); pop.hidden = false; };
+  page.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-w="speedx"]'); if (b) { e.preventDefault(); const f = choosePreset(); if (f) say('SpeedX preset: ' + path.basename(f)); } });
   page.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -245,7 +398,7 @@
     else if (d.t) run(make, d.t, P.checked, D.checked, labelOf(colors[d.t]), rgbOf(colors[d.t]));
     else if (d.a) run(tool, 'anchor', d.a % 3, Math.floor(d.a / 3));
     else if (d.x) run(tool, 'align', Number(d.x), Number(d.y));
-    else if (d.w === 'paste') { if (cep) paste(); }
+    else if (d.w === 'speedx') speedx();
     else if (d.w) run(tool, d.w);
   });
 })();

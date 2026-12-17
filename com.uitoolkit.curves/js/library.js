@@ -45,13 +45,14 @@
     const next = () => {
       if (i >= ffAll.length) { cb(false, last); return; }
       const bin = ffAll[i++];
-      cp.execFile(bin, build(out), { windowsHide: true, timeout, maxBuffer: 1 << 24 }, (e, so, se) => {
+      const child = cp.execFile(bin, build(out), { windowsHide: true, timeout, maxBuffer: 1 << 24 }, (e, so, se) => {
         let n = 0; try { n = fs.statSync(out).size; } catch (x) { /* none */ }
         if (!e && n > 0) { cb(true, ''); return; }
         last = (errLine(e, se) || 'no frames decoded') + ' [' + path.basename(path.dirname(bin)) + ']';
         try { fs.unlinkSync(out); } catch (x) { /* none */ }
         next();
       });
+      try { const os = require('os'); os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (x) { /* old Node: normal priority */ }
     };
     next();
   }
@@ -91,7 +92,7 @@
       const out = path.join(dir, path.basename(f).replace(/\.[^.]+$/, '') + '-' + key(f, st).slice(0, 8) + '.mp4');
       try { if (fs.statSync(out).size > 0) { cb(out); return; } } catch (e) { /* build */ }
       const tmp = out.replace(/\.mp4$/, '') + '.' + process.pid + '.tmp.mp4';
-      ffTry((o) => ['-hide_banner', '-loglevel', 'error', '-y', '-fflags', '+genpts', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', o], tmp, 1800000, (ok, err) => {
+      ffTry((o) => ['-hide_banner', '-loglevel', 'error', '-y', '-fflags', '+genpts', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn', '-c:v', 'libx264', '-preset', 'veryfast', '-threads', '3', '-crf', '14', '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', o], tmp, 1800000, (ok, err) => {
         if (ok) { try { fs.renameSync(tmp, out); } catch (x) { ok = false; err = 'cannot save the copy'; } }
         if (!ok) log('convert failed: ' + f + ' | ' + err);
         cb(ok ? out : '', ok ? '' : err);
@@ -161,7 +162,7 @@
         try { await ffReady; if (hasFF) await viaFF(f, out); else throw new Error('no ffmpeg'); } catch (e) { try { await viaVideo(f, out); } catch (e2) { lastErr[f] = String(e && e.message || e); vinfo(f).then((vi) => log('no thumbnail: ' + f + ' | ' + lastErr[f] + ' | ' + vi)); return; } }
       }
       if (box.isConnected) { box.querySelectorAll(':scope > img').forEach((x) => x.remove()); const im = document.createElement('img'); im.src = url(out); box.insertBefore(im, box.firstChild); } // no innerHTML here: it would re-create the playing hover <video> (without muted) and nobody could stop it
-      if (/\.(gif)$/i.test(f) === false && VIDEO.test(f) && hasFF) proxy(f, true); // the hover copy is made in the background
+      if (/\.(gif)$/i.test(f) === false && VIDEO.test(f) && hasFF && !page.hidden) proxy(f, true); // the hover copy is made in the background
     });
     pump();
   }
@@ -174,7 +175,7 @@
   // the browser draws them half-torn / grey or not at all, even when codec and format look right
   const playable = (f) => infos[f] || (infos[f] = ffReady.then(() => !hasFF));
   const pjobs = []; let pbusy = 0;
-  const ppump = () => { while (pbusy < 2 && pjobs.length) { const j = pjobs.shift(); pbusy++; j(() => { pbusy--; ppump(); }); } };
+  const ppump = () => { while (pbusy < 1 && pjobs.length) { const j = pjobs.shift(); pbusy++; j(() => { pbusy--; ppump(); }); } };
   const lastErr = {};
   const proxy = (f, low) => proxies[f] || (proxies[f] = new Promise((res) => {
     let st; try { st = fs.statSync(f); } catch (e) { res(''); return; }
@@ -184,7 +185,7 @@
       if (!hasFF) { res(''); done(); return; }
       try { fs.mkdirSync(cache, { recursive: true }); } catch (e) { /* later */ }
       const tmp = out.replace(/\.mp4$/, '') + '.' + process.pid + '.tmp.mp4';
-      const build = (tolerant) => (o) => ['-hide_banner', '-loglevel', 'error', '-y'].concat(tolerant ? ['-fflags', '+genpts+discardcorrupt', '-err_detect', 'ignore_err', '-analyzeduration', '100M', '-probesize', '100M'] : [], ['-t', '8', '-i', f, '-map', '0:v:0', '-an', '-sn', '-dn', '-c:v', 'libx264', '-vf', "scale=-2:'min(480,ih)'", '-preset', 'ultrafast', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', o]);
+      const build = (tolerant) => (o) => ['-hide_banner', '-loglevel', 'error', '-y'].concat(tolerant ? ['-fflags', '+genpts+discardcorrupt', '-err_detect', 'ignore_err', '-analyzeduration', '100M', '-probesize', '100M'] : [], ['-t', '8', '-i', f, '-map', '0:v:0', '-an', '-sn', '-dn', '-c:v', 'libx264', '-vf', "scale=-2:'min(480,ih)'", '-preset', 'ultrafast', '-threads', '2', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', o]);
       const fin = (ok, err) => {
         if (ok) { try { fs.renameSync(tmp, out); res(out); done(); return; } catch (x) { err = 'cannot save the copy'; } }
         vinfo(f).then((vi) => { lastErr[f] = (err || 'unknown') + (vi ? ' | ' + vi : ''); log('no preview: ' + f + ' | ' + lastErr[f]); res(''); done(); });

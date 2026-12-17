@@ -37,7 +37,7 @@
   btn.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) list(); });
 
   // project path, then a mark that changes when you work
-  const ASK = "(function(){try{var p=app.project,c=p.activeItem,s=[p.revision];if(c&&c.time!==undefined){s.push(c.id,c.time,c.selectedLayers.length);}return (p.file?p.file.fsName:'Unsaved project')+'\\n'+s.join(',');}catch(e){return '';}})()";
+  const ASK = "(function(){try{var p=app.project,c=p.activeItem,s=[p.revision];if(c&&c.time!==undefined){s.push(c.id,c.time);}return (p.file?p.file.fsName:'Unsaved project')+'\\n'+s.join(',');}catch(e){return '';}})()";
   let mark = '', changed = Date.now();
   setInterval(() => cep.evalScript(ASK, (res) => {
     const [name, m] = String(res || '').split('\n');
@@ -48,10 +48,10 @@
     if (!d) return;
     const idle = now - changed > IDLE;
     // "last" is shared, so two open panels never count the same seconds twice
-    const add = Math.max(0, Math.min(now - d.last, 10e3));
+    const add = Math.max(0, Math.min(now - d.last, 12e3));
     if (!idle) d.projects[name] = (d.projects[name] || 0) + add;
     d.last = now; save(d);
     btn.textContent = `${idle ? '⏸' : '⏱'} ${fmt(d.projects[name] || 0)}`;
     btn.title = `${path.basename(name)} · click: all projects`;
-  }), 1000);
+  }), 8000); // was every second: each call stops After Effects for a moment, and it ran even while you type in it
 })();

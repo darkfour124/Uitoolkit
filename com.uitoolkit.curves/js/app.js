@@ -1662,10 +1662,11 @@
     const activity = () => {
       const ps = [
         "$ErrorActionPreference = 'SilentlyContinue'",
+        "try { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' } catch {}",
         `while ($true) { if (-not (Get-Process -Id ${process.pid})) { break }`,
         "$d = Get-CimInstance -ClassName Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter \"Name='_Total'\"",
         'if ($d) { $v = 100 - [int]$d.PercentIdleTime; if ($v -lt 0) { $v = 0 }; if ($v -gt 100) { $v = 100 }; Write-Output $v }',
-        'Start-Sleep -Milliseconds 1200 }',
+        'Start-Sleep -Milliseconds 3000 }',
       ].join('\n');
       let proc, got = false, buf = '';
       const hide = () => { if (!got) { dk.act = null; setDisk(); } };
