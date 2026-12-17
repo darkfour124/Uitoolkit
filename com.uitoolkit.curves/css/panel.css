@@ -50,7 +50,7 @@ body.wide .tab.on { flex: none; padding: 0 12px 0 10px; }
 body.wide .tab.on .tl { display: inline; }
 .tab:hover { color: var(--text); background: var(--hover); }
 .tab.on { color: var(--on-ink); background: var(--on); }
-.bar-actions { display: flex; align-items: center; gap: 1px; padding-right: 3px; }
+.bar-actions { flex: none; display: flex; align-items: center; gap: 1px; padding-right: 3px; }
 .ib { width: calc(var(--tab-h) + 1px); height: calc(var(--tab-h) + 1px); border-radius: 999px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .ib svg { width: var(--ic-bar); height: var(--ic-bar); }
 .ib:hover { background: var(--hover); color: var(--text); }
@@ -441,7 +441,7 @@ body.has-bg { background: var(--bg); }
 .lookrow input[type=color] { -webkit-appearance: none; width: 100%; height: 22px; border: 1px solid var(--line-2); border-radius: 6px; background: none; padding: 0; cursor: default; }
 .lookrow input[type=color]::-webkit-color-swatch-wrapper { padding: 2px; }
 .lookrow input[type=color]::-webkit-color-swatch { border: 0; border-radius: 4px; }
-.themes { display: flex; gap: 5px; padding: 2px 8px 6px; }
+.themes { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 8px 6px; }
 .themes button { flex: 1; height: 22px; border-radius: 6px; border: 1px solid var(--line-2); position: relative; overflow: hidden; }
 .themes button i { position: absolute; right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; }
 .pop .k .x2 { float: right; color: var(--muted); padding: 0 4px; }
@@ -1010,7 +1010,7 @@ body.ambient .t:hover { background: rgba(255, 255, 255, .12); }
 body.ambient .t.is-fav { box-shadow: inset 0 0 0 1px rgba(245, 196, 81, .5); }
 
 /* uitoolkit: tiny CPU / RAM / disk readouts: the number sits inside the ring */
-.sysmon { flex: none; display: flex; align-items: center; gap: 3px; padding: 0 3px; }
+.sysmon { flex: 0 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 3px; padding: 0 3px; }
 .sysmon[hidden] { display: none; }
 .sm { display: flex; align-items: center; gap: 2px; color: var(--dim); cursor: default; }
 .sm[hidden] { display: none; }
@@ -1151,3 +1151,9 @@ body.calm .pst:hover { transform: none; }
 .ffx-note button { position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; border-radius: 6px; color: var(--muted); display: grid; place-items: center; }
 .ffx-note button:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .ffx-note button svg { width: 11px; height: 11px; }
+
+
+/* narrow panel: the CPU / RAM / disk rings give way so every button of the bar stays visible */
+body.narrow .sysmon { display: none; }
+
+.themes:empty { display: none; }

@@ -402,6 +402,7 @@
     document.body.classList.toggle('xs', innerWidth < 250);
     document.body.classList.toggle('short', innerHeight < 300);
     document.body.classList.toggle('wide', innerWidth >= 430);
+    document.body.classList.toggle('narrow', innerWidth < 470);
     try {
       const f = fitsAll();
       if (f !== full) {
@@ -7250,7 +7251,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   const cleanPath = (f) => { f = String(f || ''); try { if (/^file:/i.test(f)) { f = f.replace(/^file:(\/\/(localhost)?)?/i, ''); try { f = decodeURIComponent(f); } catch { /* as it is */ } if (!IS_MAC) f = f.replace(/^\/([A-Za-z]:)/, '$1'); } } catch { /* as it is */ } return f; };
   let look = { ...LOOK0, ...store.get('look', {}) };
   look.media = cleanPath(look.media); if (look.frames && look.frames.dir) look.frames.dir = cleanPath(look.frames.dir);
-  const THEMES = [['After Effects', '', '', ''], ['uitoolkit', '#0A0A0A', '#EDEDEF', '#FFFFFF'], ['Ocean', '#07131C', '#E4F1F8', '#5CC8FF'], ['Violet', '#110C1A', '#EEE8F7', '#B48CFF'], ['Ember', '#140B08', '#F6ECE6', '#FF7A45'], ['Mint', '#08130F', '#E6F5EE', '#4FE0A5']];
+  const THEMES = [];
   const hex2rgb = (h) => { const n = parseInt(String(h).replace('#', '').padEnd(6, '0').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const mixHex = (a, b, k) => { const x = hex2rgb(a), y = hex2rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
   const lum = (h) => { const [r, g, b] = hex2rgb(h).map((v) => v / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

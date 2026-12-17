@@ -110,7 +110,7 @@
     sel = comp.selectedLayers;
     if (!sel.length) { return 'ERR:Select a layer first'; }
     fps = comp.frameRate;
-    var seen = [], pr, t0, t1, src, sf, detail = '', sr, off = [], sfps;
+    var seen = [], pr, t0, t1, src, sf, detail = '', sr, off = [], sfps, ip, tr, tv, kk;
     // the visible part of the layer, but not past the end of what its source really contains: a layer can be longer
     // than its precomp / footage (the rest is empty), and Frame Number has nothing to show after the last source frame.
     // The end is cut where the source ends, so the speed stays 1:1 and the last key sits on the last frame.
@@ -193,7 +193,8 @@
         sfps = srcFps(L, fps);
         // counted in frames of the composition (what the timeline shows), whatever fps the precomp has inside;
         // t1 already is the last existing frame, the partial frame of a layer that does not end on a frame is not counted
-        frames = Math.floor((t1 - t0) * fps + 1e-6);
+        frames = Math.max(1, Math.floor((t1 - t0) * fps + 1e-6));
+        t1 = t0 + frames / fps; // the last key exactly on the frame where those frames end (the clip is trimmed there)
         if (!detail) { detail = 'layer ' + (Math.round((L.outPoint - L.inPoint) * fps * 100) / 100) + 'f, to the last frame ' + (Math.round((t1 - t0) * fps * 100) / 100) + 'f at ' + fps + ' fps = ' + frames + 'f (source ' + (Math.round(sfps * 1000) / 1000) + ' fps, not used)' + (L.stretch !== 100 ? ', stretch ' + L.stretch + '%' : ''); }
         sl.setValueAtTime(t0, 0);
         sl.setValueAtTime(t1, frames);
@@ -203,13 +204,20 @@
           sl.setInterpolationTypeAtKey(1, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
           sl.setInterpolationTypeAtKey(2, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
         } catch (e6) { /* default is fine */ }
-        // Time Remap on (as the reference script does): the layer is no longer tied to the length of its source, the in / out
-        // points stay where they were
+        // Time Remap on (as the reference script does): the layer is trimmed at the last Frame Number key first (turning the
+        // remap on stretches a layer), the last remap key goes exactly there, every remap key after it is removed
         try {
           if (L.canSetTimeRemapEnabled && !L.timeRemapEnabled) {
-            pr = [L.inPoint, L.outPoint];
+            ip = L.inPoint;
+            try { L.outPoint = t1 + 1 / fps; } catch (eA) { notes.push('trim: ' + eA.message); }
             L.timeRemapEnabled = true;
-            try { L.outPoint = pr[1]; L.inPoint = pr[0]; } catch (e8) { /* keep what AE did */ }
+            tr = L.property('ADBE Time Remapping');
+            tv = tr.valueAtTime(t1, false);
+            tr.setValueAtTime(t1, tv);
+            for (kk = tr.numKeys; kk >= 1; kk--) { if (tr.keyTime(kk) > t1 + 1e-6) { tr.removeKey(kk); } }
+            if (Math.abs(L.outPoint - t1 - 1 / fps) > 1e-4) { try { L.outPoint = t1 + 1 / fps; } catch (eB) { notes.push('trim: ' + eB.message); } }
+            if (Math.abs(L.outPoint - t1 - 1 / fps) > 1e-4) { notes.push('layer end stays at ' + L.outPoint + ' (wanted ' + (t1 + 1 / fps) + ')'); }
+            if (Math.abs(L.inPoint - ip) > 1e-4) { try { L.inPoint = ip; } catch (eC) { notes.push('in point: ' + eC.message); } }
           }
         } catch (e9) { notes.push('time remap: ' + e9.message); }
         if (sl.hasMax && sl.maxValue < frames) { notes.push('the slider stops at ' + sl.maxValue + ', the clip has ' + frames + ' frames'); }
