@@ -318,7 +318,8 @@
   chips();
   const paint = () => page.querySelectorAll('[data-c]').forEach((b) => { b.firstChild.style.background = colors[b.dataset.c]; });
   const pop = document.createElement('div');
-  pop.style.cssText = 'position:fixed;z-index:70;padding:8px;border-radius:12px;background:#151518;border:1px solid #333;color:#eee;font-size:11px';
+  const POP_CSS = 'position:fixed;z-index:70;padding:8px;border-radius:12px;background:#151518;border:1px solid #333;color:#eee;font-size:11px;box-shadow:0 8px 24px rgba(0,0,0,.5)';
+  pop.style.cssText = POP_CSS;
   pop.hidden = true;
   document.body.appendChild(pop);
   const DEF = { null: '#B53838', adj: '#3DA2A5', camera: '#E5BCC9', solid: '#E4D84C', text: '#A9A9CA' };
@@ -331,7 +332,8 @@
   const SW = ['#00FF66', '#A6FF00', '#5B2EFF', '#FF003C', '#FFFFFF', '#08080F', '#22D3EE', '#FFC820', '#FF7A1A', '#F4489A', '#94A3B8', '#4400DD'];
   const palette = (type) => {
     let [h, v, w] = hsv(colors[type]);
-    pop.style.cssText += ';left:auto;right:8px;top:56px;width:224px';
+    pop.style.cssText = POP_CSS + ';left:auto;right:8px;top:56px;width:224px';
+    pop.dataset.for = 'color';
     pop.onclick = null;
     pop.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b style="flex:1">Layer color</b><span class="hx" style="color:#888"></span><i class="pv" style="width:20px;height:20px;border-radius:50%;border:2px solid #fff"></i></div>'
       + '<div class="sv" style="position:relative;height:100px;border-radius:8px;cursor:crosshair"><i class="m" style="position:absolute;width:9px;height:9px;margin:-6px;border:2px solid #fff;border-radius:50%;pointer-events:none"></i></div>'
@@ -368,34 +370,47 @@
     document.documentElement.style.zoom = '';
   };
   apply();
-  window.__uiSize = (host, resized) => {
+  const autoK = () => Math.max(80, Math.min(125, Math.round(window.screen.height / 1080 * 20) * 5));
+  window.__uiSize = (host, resized, bare) => {
     const box = document.createElement('div');
-    let open = false;
-    const name = (v) => (v === 'auto' ? 'Automatic (from screen resolution)' : v + '%');
-    const draw = () => {
-      box.innerHTML = '<div class="ph cap">Interface size</div><div style="padding:2px 8px 8px">'
-        + `<button data-open style="width:100%;display:flex;justify-content:space-between;padding:9px 12px;border-radius:9px;border:1px solid var(--on);background:#1c1c1f;color:inherit;font:inherit;cursor:pointer"><span>${name(size)}</span><span>${open ? '︿' : '﹀'}</span></button>`
-        + (open ? '<div class="q-list" style="margin-top:4px;max-height:190px;overflow-y:auto;border-radius:9px;background:#2b2b2e;padding:4px">'
-          + ['auto', 125, 120, 115, 110, 105, 100, 95, 90, 85, 80, 75].map((v) => `<button data-s="${v}" style="display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:7px;color:inherit;font:inherit;cursor:pointer;background:${String(size) === String(v) ? 'rgba(255,255,255,.1)' : 'transparent'};${String(size) === String(v) ? 'box-shadow:inset 3px 0 0 var(--on)' : ''}" onmouseover="this.style.filter='brightness(1.5)'" onmouseout="this.style.filter=''">${name(v)}</button>`).join('') + '</div>' : '')
-        + '</div><hr>';
+    const cur = () => (size === 'auto' ? autoK() : Math.max(75, Math.min(125, size)));
+    const sq = 'width:26px;height:26px;padding:0;border:1px solid #333;border-radius:8px;background:#1c1c1f;color:inherit;font:inherit;font-size:15px;line-height:1;cursor:pointer';
+    const chip = 'padding:5px 12px;border:1px solid #333;border-radius:14px;background:transparent;color:inherit;font:inherit;cursor:pointer';
+    box.innerHTML = '<div class="ph cap" style="padding:2px 10px 0">Interface size</div><div style="padding:8px 10px 10px">'
+      + `<div style="display:flex;align-items:center;gap:8px"><button data-d="-5" title="Smaller" style="${sq}">−</button><input type="range" min="75" max="125" step="5" style="flex:1;min-width:0;margin:0;accent-color:var(--on,#ff1744)"><button data-d="5" title="Larger" style="${sq}">+</button><b class="v" style="width:40px;text-align:right"></b></div>`
+      + `<div style="display:flex;gap:6px;margin-top:10px"><button data-s="auto" title="From the screen resolution" style="${chip}">Auto</button><button data-s="100" style="${chip}">100%</button></div></div>` + (bare ? '' : '<hr>');
+    const r = box.querySelector('input'), v = box.querySelector('.v');
+    const sync = () => {
+      r.value = cur(); v.textContent = cur() + '%';
+      box.querySelectorAll('[data-s]').forEach((c) => { const on = String(size) === c.dataset.s; c.style.borderColor = on ? 'var(--on,#ff1744)' : '#333'; c.style.color = on ? '#fff' : '#aaa'; });
     };
+    const change = (n) => { size = n; set('zoom', n); apply(); sync(); window.dispatchEvent(new Event('resize')); if (resized) resized(); };
+    r.oninput = () => change(Number(r.value));
     box.addEventListener('click', (e) => {
       e.stopPropagation();
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.dataset.s) { size = b.dataset.s === 'auto' ? 'auto' : Number(b.dataset.s); set('zoom', size); apply(); open = false; draw(); window.dispatchEvent(new Event('resize')); if (resized) resized(); }
-      else { open = !open; draw(); }
+      const c = e.target.closest('button');
+      if (!c) return;
+      if (c.dataset.d) change(Math.max(75, Math.min(125, cur() + Number(c.dataset.d))));
+      else if (c.dataset.s) change(c.dataset.s === 'auto' ? 'auto' : Number(c.dataset.s));
     });
-    draw();
+    sync();
     host.insertBefore(box, host.children[1] || null);
   };
-  document.addEventListener('mousedown', (e) => { if (!pop.contains(e.target)) pop.hidden = true; });
+  document.addEventListener('mousedown', (e) => { if (!pop.contains(e.target) && !(typeof sizeBtn !== 'undefined' && sizeBtn.contains(e.target))) pop.hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pop.hidden = true; });
   paint();
   const sizeBtn = document.createElement('button');
   sizeBtn.textContent = 'Size';
-  sizeBtn.style.cssText = 'margin-left:auto;padding:0 12px';
+  sizeBtn.style.cssText = 'margin-left:auto;padding:7px 14px;border-radius:20px;color:#aaa';
   page.querySelector('.q-o').appendChild(sizeBtn);
-  sizeBtn.onclick = () => { pop.innerHTML = ''; pop.onclick = null; pop.style.cssText += ';left:8px;right:8px;width:auto;top:40px'; window.__uiSize(pop); pop.hidden = false; };
+  sizeBtn.onclick = () => {
+    if (!pop.hidden && pop.dataset.for === 'size') { pop.hidden = true; return; }
+    const r = sizeBtn.getBoundingClientRect();
+    pop.innerHTML = ''; pop.onclick = null; pop.dataset.for = 'size';
+    pop.style.cssText = POP_CSS + `;left:auto;top:auto;right:${Math.max(8, Math.round(innerWidth - r.right))}px;bottom:${Math.round(innerHeight - r.top + 6)}px;width:${Math.min(250, innerWidth - 16)}px;padding:8px 0 0`;
+    window.__uiSize(pop, null, true);
+    pop.hidden = false;
+  };
   page.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-w="speedx"]'); if (b) { e.preventDefault(); const f = choosePreset(); if (f) say('SpeedX preset: ' + path.basename(f)); } });
   page.addEventListener('click', (e) => {
     const b = e.target.closest('button');
