@@ -7,11 +7,23 @@
   const dir = path.join(process.env.APPDATA || path.join(process.env.HOME, 'Library', 'Application Support'), 'uitoolkit');
   const file = path.join(dir, 'time.json');
   const IDLE = 5 * 60e3; // pause after 5 minutes without changes
+  let mem = null, err = '';
   const load = () => {
-    try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-    catch (e) { return e.code === 'ENOENT' ? { last: 0, projects: {} } : null; } // never overwrite a file that cannot be read
+    try { err = ''; return JSON.parse(fs.readFileSync(file, 'utf8')); }
+    catch (e) {
+      if (e.code === 'ENOENT') { return mem || { last: 0, projects: {} }; }
+      if (e instanceof SyntaxError) { // a half-written file (two panels write it): keep a copy, start again
+        try { fs.renameSync(file, file + '.bad'); } catch (e2) { /* the file stays */ }
+        return mem || { last: 0, projects: {} };
+      }
+      err = e.code || e.message; return mem || { last: 0, projects: {} }; // cannot be read: count in memory meanwhile
+    }
   };
-  const save = (d) => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(d)); } catch (e) { /* next tick */ } };
+  // written to a temporary file and renamed, so a second panel never reads half of it
+  const save = (d) => {
+    mem = d;
+    try { fs.mkdirSync(dir, { recursive: true }); const t = file + '.tmp' + process.pid; fs.writeFileSync(t, JSON.stringify(d)); fs.renameSync(t, file); } catch (e) { err = e.code || e.message; }
+  };
   const fmt = (ms) => { const t = Math.floor(ms / 1000), two = (n) => String(n).padStart(2, '0'); return `${Math.floor(t / 3600)}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}`; };
 
   const btn = document.createElement('button');
@@ -37,21 +49,21 @@
   btn.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) list(); });
 
   // project path, then a mark that changes when you work
-  const ASK = "(function(){try{var p=app.project,c=p.activeItem,s=[p.revision];if(c&&c.time!==undefined){s.push(c.id,c.time);}return (p.file?p.file.fsName:'Unsaved project')+'\\n'+s.join(',');}catch(e){return '';}})()";
+  const ASK = "(function(){try{var p=app.project,c=p.activeItem,s=[];try{s.push(p.revision);}catch(e){}if(c&&c.time!==undefined){s.push(c.id,c.time);}return (p.file?p.file.fsName:'Unsaved project')+'\\n'+s.join(',');}catch(e){return '';}})()";
   let mark = '', changed = Date.now();
   setInterval(() => cep.evalScript(ASK, (res) => {
-    const [name, m] = String(res || '').split('\n');
-    if (!m) return;
+    let [name, m] = String(res || '').split('\n');
+    if (name === undefined || name === '') return;
+    m = m || '-';
     const now = Date.now();
     if (m !== mark) { mark = m; changed = now; }
     const d = load();
-    if (!d) return;
     const idle = now - changed > IDLE;
     // "last" is shared, so two open panels never count the same seconds twice
     const add = Math.max(0, Math.min(now - d.last, 12e3));
     if (!idle) d.projects[name] = (d.projects[name] || 0) + add;
     d.last = now; save(d);
     btn.textContent = `${idle ? '⏸' : '⏱'} ${fmt(d.projects[name] || 0)}`;
-    btn.title = `${path.basename(name)} · click: all projects`;
+    btn.title = `${path.basename(name)} · click: all projects` + (err ? ` · cannot save: ${err}` : '');
   }), 8000); // was every second: each call stops After Effects for a moment, and it ran even while you type in it
 })();

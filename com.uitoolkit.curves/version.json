@@ -1,4 +1,4 @@
 {
-  "version": "4.2.4",
-  "notes": "Interface size: slider with - / +, Auto and 100%, opens next to the Size button; SpeedX: instant, last key on the last frame, Time Remap on and the layer trimmed at the last key"
+  "version": "4.2.5",
+  "notes": "Timer: no longer stuck at 0:00:00 after a damaged time.json; Interface size: slider with - / +, Auto and 100%, opens next to the Size button; SpeedX: instant, last key on the last frame, Time Remap on and the layer trimmed at the last key"
 }
