@@ -37,6 +37,7 @@
   const UNDO_RO = /^nt_(context|\w*Info|pKeys|selFiles|extPath|pick\w*|orgScan|curveRead|presetInfo|presetSel|\w*Read|goTime|xformInfo|renderStatus|renderSave|thumbSel|capStyleSave|presetSave|layersSave|ppTaInfo|listEffects|aePresetFolder|aePresetPath|compGrab|deadGrab|relightFrame|undo\w*|captionInfo|ppMediaSize|ppExt|fp|maskSoft|renderStart)$/;
   let lastFn = ''; const recentFns = []; let lastDbg = null;
   const host = async (fn, ...args) => {
+    if (window.__uiDlg && window.__uiDlg[fn]) { const dr = window.__uiDlg[fn](...args); if (dr) return dr; } // the modern Windows dialog; null = fall back to the ExtendScript one
     const ro = !CEP || IS_RSV || UNDO_RO.test(fn);
     let ix0 = null;
     if (!ro && PPRO) { try { const u = await host0('nt_undoIx'); if (u && u.ok) ix0 = u.ix; } catch { /* no undo position */ } }
