@@ -37,15 +37,23 @@
     'Add-Type -AssemblyName System.Windows.Forms',
     'Add-Type -AssemblyName System.Drawing',
     '$mode = $env:DLG_MODE; $title = $env:DLG_TITLE; $init = $env:DLG_INIT; $filter = $env:DLG_FILTER',
+    "if ($mode -eq 'folder' -or $mode -eq 'warm') {",
+    "  $dll = Join-Path $env:APPDATA 'uitoolkit\\folderpick.dll'",
+    '  if (-not (Test-Path -LiteralPath $dll)) {',
+    "    $src = @'",
+    CS,
+    "'@",
+    '    try { New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dll) | Out-Null; Add-Type -TypeDefinition $src -OutputAssembly $dll } catch { }',
+    '  }',
+    '  if (Test-Path -LiteralPath $dll) { Add-Type -Path $dll } else { Add-Type -TypeDefinition $src }',
+    '}',
+    "if ($mode -eq 'warm') { exit 0 }",
     // an invisible window on top, so the dialog opens in front of After Effects and not behind it
     '$own = New-Object System.Windows.Forms.Form',
     "$own.TopMost = $true; $own.ShowInTaskbar = $false; $own.FormBorderStyle = 'None'; $own.Opacity = 0; $own.StartPosition = 'CenterScreen'; $own.Size = New-Object System.Drawing.Size(1, 1)",
     '$own.Show(); $own.Activate()',
     '$res = @()',
     "if ($mode -eq 'folder') {",
-    "  Add-Type -TypeDefinition @'",
-    CS,
-    "'@",
     '  $p = [FolderPick]::Pick($title, $init)',
     '  if ($p) { $res = @($p) }',
     '} else {',
@@ -59,6 +67,9 @@
     'ConvertTo-Json -InputObject @($res) -Compress'
   ].join('\n');
   const B64 = Buffer.from(PS, 'utf16le').toString('base64');
+
+  // warm-up: loads Windows Forms and builds the folder picker once, in the background, so the first dialog opens quicker
+  setTimeout(() => { try { cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', B64], { env: Object.assign({}, process.env, { DLG_MODE: 'warm' }), windowsHide: true, stdio: 'ignore' }).on('error', () => {}); } catch (e) { /* not needed */ } }, 4000);
 
   const filt = (types) => {
     const t = (types || []).filter(Boolean).map((x) => String(x).replace(/^[*.]+/, ''));

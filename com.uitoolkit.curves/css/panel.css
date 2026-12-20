@@ -1157,3 +1157,10 @@ body.calm .pst:hover { transform: none; }
 body.narrow .sysmon { display: none; }
 
 .themes:empty { display: none; }
+
+/* presets: previews only / names only (button next to "make previews") */
+.pst-grid[data-view="name"] { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) !important; gap: 5px; }
+.pst-grid[data-view="name"] .pst-pv { display: none; }
+.pst-grid[data-view="name"] .pst-n { padding: 9px 11px; }
+.pst-grid[data-view="name"] .pst-fv { top: 50%; left: 8px; transform: translateY(-50%); }
+.pst-grid[data-view="name"] .pst.is-fav .pst-n { padding-left: 28px; }

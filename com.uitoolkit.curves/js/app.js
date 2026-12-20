@@ -5952,15 +5952,21 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       tile.addEventListener('mouseleave', () => { clearInterval(tm); k = 0; img.src = ffxUrl(pv.files[Math.min(2, pv.files.length - 1)]); });
     }
   }
+  // what a preset shows: the previews with the names (default) or the names only
+  const FFX_VIEWS = ['', 'name'];
+  if (ffxState.view === 'pv') ffxState.view = ''; // the "previews only" view of version 4.2.7 is gone
+  const ffxViewTip = () => (ffxState.view === 'name' ? 'Showing names only. Click: previews and names' : 'Showing previews and names. Click: names only');
+  const ffxViewIcon = () => (ffxState.view === 'name' ? ICON.menu : ICON.eye);
   function ffxGrid(v) {
     const grid = $('.pst-grid', v), q = ffxQuery.trim().toLowerCase(), favs = new Set(ffxState.fav);
     let list = ffxList.filter((it) => (!ffxState.cat || (ffxState.cat === '★' ? favs.has(it.path) : it.cat === ffxState.cat)) && (!q || `${it.rel}/${it.name}`.toLowerCase().includes(q)));
     list = list.slice().sort((a, b) => (favs.has(b.path) ? 1 : 0) - (favs.has(a.path) ? 1 : 0));
     const shown2 = list.slice(0, ffxLimit);
+    grid.dataset.view = ffxState.view || '';
     grid.innerHTML = shown2.length ? shown2.map((it, i) => `<div class="pst${favs.has(it.path) ? ' is-fav' : ''}" data-i="${i}" title="${esc(it.name)} · Click: apply to the selected layers. Right-click: more"><div class="pst-pv"></div><i class="pst-fv">${ICON.star}</i><span class="pst-n">${esc(it.name)}</span></div>`).join('') : `<div class="hint" style="grid-column:1/-1;padding:14px 4px"><b>No presets</b><small>${ffxList.length ? 'Nothing matches the search' : 'No .ffx files were found in this folder'}</small></div>`;
     const more = $('#pstMore', v); if (more) { more.hidden = list.length <= ffxLimit; more.textContent = `Show more (${list.length - ffxLimit})`; }
     $$('.pst', grid).forEach((t) => {
-      const it = shown2[Number(t.dataset.i)]; ffxFill(t, it);
+      const it = shown2[Number(t.dataset.i)]; if (ffxState.view !== 'name') ffxFill(t, it);
       t.addEventListener('click', () => ffxApply(it));
       t.addEventListener('contextmenu', (e) => {
         e.preventDefault(); e.stopPropagation();
@@ -5998,7 +6004,7 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       }
       if (!ffxList) { v.innerHTML = '<div class="hint" style="padding:18px 0"><b>Reading the folder…</b></div>'; setTimeout(() => { try { ffxList = ffxScan(); } catch { ffxList = []; } if (shown('presets') && !ffxJob) render(); }, 40); return; }
       const cats = [...new Set(ffxList.map((it) => it.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b)), noPrev = ffxList.filter((it) => (!it.prev && !ffxState.bad.includes(it.key)) || ffxStale(it)).length;
-      v.innerHTML = `<div class="row"><button class="b grow" id="pstDir" title="The folder with the presets">${ICON.folder}<span class="lbl">${esc(shortPath(ffxState.dir))}</span></button><button class="b" id="pstRe" title="Read the folder again">${ICON.reload}</button><button class="b" id="pstMk" title="Make previews (${noPrev} to do) on the frame that is on the screen in the active composition. Right-click: more">${ICON.image}</button><button class="b" id="pstClr" title="Remove all made previews">${ICON.trash}</button></div>
+      v.innerHTML = `<div class="row"><button class="b grow" id="pstDir" title="The folder with the presets">${ICON.folder}<span class="lbl">${esc(shortPath(ffxState.dir))}</span></button><button class="b" id="pstRe" title="Read the folder again">${ICON.reload}</button><button class="b" id="pstView" title="${esc(ffxViewTip())}">${ffxViewIcon()}</button><button class="b" id="pstMk" title="Make previews (${noPrev} to do) on the frame that is on the screen in the active composition. Right-click: more">${ICON.image}</button><button class="b" id="pstClr" title="Remove all made previews">${ICON.trash}</button></div>
         <div class="row"><input class="in grow" id="pstQ" placeholder="Search ${plural(ffxList.length, 'preset')}…" spellcheck="false" value="${esc(ffxQuery)}"></div>
         ${cats.length || ffxState.fav.length ? `<div class="pst-cats">${[['', 'All'], ...(ffxState.fav.length ? [['★', '★']] : []), ...cats.map((c) => [c, c])].map(([k, n]) => `<button data-pc="${esc(k)}" class="${ffxState.cat === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
         ${ffxState.note ? `<div class="ffx-note"><b>What After Effects answered</b><span>${esc(ffxState.note)}</span><button id="ffxNoteX" title="Hide">${ICON.x}</button></div>` : ''}
@@ -6006,6 +6012,11 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
         <button class="b" id="pstMore" hidden></button>`;
       $('#pstDir', v).addEventListener('click', choose);
       $('#pstRe', v).addEventListener('click', () => { ffxList = null; render(); });
+      $('#pstView', v).addEventListener('click', () => {
+        ffxState.view = FFX_VIEWS[(FFX_VIEWS.indexOf(ffxState.view || '') + 1) % FFX_VIEWS.length]; ffxSave();
+        const b = $('#pstView', v); b.innerHTML = ffxViewIcon(); b.title = ffxViewTip(); status(ffxViewTip().split('. ')[0]);
+        ffxGrid(v);
+      });
       const nx = $('#ffxNoteX', v); if (nx) nx.addEventListener('click', () => { ffxState.note = ''; ffxSave(); render(); });
       $('#pstClr', v).addEventListener('click', () => {
         if (Date.now() - ffxArmed < 4000) { ffxArmed = 0; ffxReset(); } else { ffxArmed = Date.now(); status('Click the trash again to remove all made previews'); }
