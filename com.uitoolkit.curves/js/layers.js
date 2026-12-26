@@ -264,6 +264,14 @@
     return '';
   }
 
+  if (window.__uiDrop) {
+    window.__uiDrop.add({
+      active: () => !!page && page.offsetParent !== null, label: 'Drop the SpeedX preset (.ffx)',
+      accept: (it) => it.length === 1 && !it[0].dir && it[0].ext === '.ffx',
+      drop: (it) => { set('preset', it[0].path); say('SpeedX preset set: ' + it[0].path.replace(/^.*[\\/]/, '')); }
+    });
+  }
+
   function speedx() {
     if (!cep || !fs) return;
     cep.evalScript(`(${spxRun.toString()})(${JSON.stringify(findPreset())})`, (r) => {
@@ -282,15 +290,49 @@
   const style = document.createElement('style');
   style.textContent = '#qlPage{flex:1;min-height:0;overflow:auto;padding:calc(12px*var(--k,1)) calc(10px*var(--k,1));color:#e8e8ea;font-size:calc(11px*var(--k,1))}#qlPage[hidden]{display:none}#qlPage::-webkit-scrollbar{display:none}'
     + '#qlPage h3{margin:0;font-size:14px}#qlPage h4{margin:4px 0 10px;font-size:9px;letter-spacing:.12em;color:#777;font-weight:600}'
-    + '#qlPage .q-g{display:flex;gap:8px;align-items:stretch}#qlPage .q-l{display:grid;grid-template-columns:repeat(3,calc(34px*var(--k,1)));grid-auto-rows:calc(34px*var(--k,1));gap:5px;align-content:start}'
+    + '#qlPage .q-g{display:flex;flex-direction:row-reverse;gap:8px;align-items:stretch}#qlPage .q-l{display:grid;grid-template-columns:repeat(3,calc(34px*var(--k,1)));grid-auto-rows:calc(34px*var(--k,1));gap:5px;align-content:start}'
     + '#qlPage .q-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}#qlPage .q-row{flex:1;display:flex;align-items:stretch;gap:5px;margin:0;padding:0}'
     + '#qlPage button{font:inherit;color:inherit;background:linear-gradient(#222226,#1b1b1e);border:1px solid #2e2e33;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;padding:0}'
     + '#qlPage button:hover{border-color:var(--on,#ff1744);background:#27272c}#qlPage button:active{transform:scale(.96)}'
     + '#qlPage .q-big{flex:1;min-width:0;justify-content:flex-start;padding:0 12px;white-space:nowrap;overflow:hidden}#qlPage .q-big svg{flex:none;opacity:.7}'
-    + '#qlPage .q-wide{grid-column:1/4}#qlPage .q-dot,#qlPage .q-gap{width:calc(34px*var(--k,1));flex:none}#qlPage .q-dot i{width:12px;height:12px;border-radius:50%}'
+    + '#qlPage .q-wide{grid-column:1/4;margin-left:calc(-34px*var(--k,1) - 8px)}#qlPage .q-dot,#qlPage .q-gap{width:calc(34px*var(--k,1));flex:none}#qlPage .q-dot i{width:12px;height:12px;border-radius:50%}'
     + '#qlPage .q-o{display:flex;gap:6px;margin-top:10px}#qlPage .q-o label{padding:7px 14px;border-radius:20px;border:1px solid #2e2e33;cursor:pointer;color:#888}'
     + '#qlPage .q-o input{display:none}#qlPage .q-o label.sel{border-color:var(--on,#ff1744);color:#fff}';
   document.head.appendChild(style);
+
+  // the picture of the main panel gives this panel the same glow and accent (the main panel writes uitoolkit/ambient.json)
+  if (SOLO && typeof require === 'function') {
+    try {
+      const fsx = require('fs'), pathx = require('path'), osx = require('os');
+      const base = /Mac/i.test(navigator.platform) ? pathx.join(osx.homedir(), 'Library', 'Application Support') : (process.env.APPDATA || pathx.join(osx.homedir(), 'AppData', 'Roaming'));
+      const file = pathx.join(base, 'uitoolkit', 'ambient.json');
+      const st2 = document.createElement('style');
+      st2.textContent = '#ambient{position:fixed;inset:0;z-index:0;display:none;overflow:hidden;pointer-events:none;background:var(--amb-dark,#0b0b0d)}body.ambient #ambient{display:block}'
+        + '#ambient .amb-img{position:absolute;inset:-14%;background-size:cover;background-position:center}#ambient:not(.baked) .amb-img{filter:blur(22px) saturate(1.5) brightness(.6)}'
+        + '#ambient::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,10,.3),rgba(8,8,10,.8))}'
+        + '#stMsg,#qlPage{position:relative;z-index:1}'
+        + 'body.ambient #qlPage button{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.09)}body.ambient #qlPage button:hover{background:rgba(255,255,255,.12);border-color:var(--on,#ff1744)}';
+      document.head.appendChild(st2);
+      const amb = document.createElement('div'); amb.id = 'ambient'; amb.innerHTML = '<div class="amb-img"></div>'; document.body.insertBefore(amb, document.body.firstChild);
+      let last = null;
+      const apply = (a) => {
+        const root = document.documentElement;
+        document.body.classList.toggle('ambient', !!a.on);
+        amb.classList.toggle('baked', !!(a.on && a.baked));
+        amb.firstElementChild.style.backgroundImage = a.on && a.url ? `url(${a.url})` : '';
+        if (a.on && a.dark) root.style.setProperty('--amb-dark', a.dark); else root.style.removeProperty('--amb-dark');
+        if (/^#[0-9a-f]{6}$/i.test(a.accent || '')) root.style.setProperty('--on', a.accent); else root.style.removeProperty('--on');
+      };
+      const tick = () => {
+        let raw = '';
+        try { raw = fsx.readFileSync(file, 'utf8'); } catch (e) { raw = ''; }
+        if (raw === last) return;
+        last = raw;
+        try { apply(raw ? JSON.parse(raw) : { on: false }); } catch (e) { apply({ on: false }); }
+      };
+      tick(); setInterval(tick, 1500);
+    } catch (e) { /* the panel keeps its own colours */ }
+  }
 
   const LABELS = ['#777', '#b53838', '#e4d84c', '#a9cbc7', '#e5bcc9', '#a9a9ca', '#e7c19e', '#b3c7b3', '#677de0', '#4aa44c', '#8e2c9a', '#e8920d', '#7f452a', '#f46dd6', '#3da2a5', '#a89677', '#1e401e'];
   const colors = get('colors', { null: 1, adj: 14, camera: 4, solid: 2 });

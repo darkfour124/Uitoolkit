@@ -34,7 +34,7 @@
   const undoStack = [];
   let lastBtnLabel = '';
   const IS_RSV = typeof RSV !== 'undefined' && RSV;
-  const UNDO_RO = /^nt_(context|\w*Info|pKeys|selFiles|extPath|pick\w*|orgScan|curveRead|presetInfo|presetSel|\w*Read|goTime|xformInfo|renderStatus|renderSave|thumbSel|capStyleSave|presetSave|layersSave|ppTaInfo|listEffects|aePresetFolder|aePresetPath|compGrab|deadGrab|relightFrame|undo\w*|captionInfo|ppMediaSize|ppExt|fp|maskSoft|renderStart)$/;
+  const UNDO_RO = /^nt_(context|\w*Info|pKeys|selFiles|extPath|pick\w*|orgScan|curveRead|presetInfo|presetSel|\w*Read|goTime|xformInfo|renderStatus|renderSave|renderQueue|thumbSel|capStyleSave|presetSave|layersSave|ppTaInfo|listEffects|aePresetFolder|aePresetPath|compGrab|deadGrab|relightFrame|undo\w*|captionInfo|ppMediaSize|ppExt|fp|maskSoft|renderStart)$/;
   let lastFn = ''; const recentFns = []; let lastDbg = null;
   const host = async (fn, ...args) => {
     if (window.__uiDlg && window.__uiDlg[fn]) { const dr = window.__uiDlg[fn](...args); if (dr) return dr; } // the modern Windows dialog; null = fall back to the ExtendScript one
@@ -536,7 +536,7 @@
     try { const t = SFILE ? Number(require('fs').readFileSync(aliveFile(w), 'utf8')) : Number(localStorage.getItem('uitoolkit-alive-' + w)); return Date.now() - t < 9000; } catch { return false; }
   }
   function beat_() { try { if (SFILE) require('fs').writeFileSync(aliveFile(WIN), String(Date.now())); else localStorage.setItem('uitoolkit-alive-' + WIN, String(Date.now())); } catch { /* ignore */ } }
-  function myKeys() { return ['curves', 'organize', 'presets']; }
+  function myKeys() { return ['curves', 'organize', 'presets', 'render']; }
   function classicTabs() { return WIN === 'main'; }
   TABS_ALL.push(['presets', 'Presets', 'Animation presets (.ffx) from a folder, with previews']);
   const tabList = () => myKeys().map((k) => TABS_ALL.find((t) => t[0] === k));
@@ -859,7 +859,7 @@
   const saveEd = () => store.set('editor', ed);
   // graphs read with "Read keys" (several pairs) and not changed since: pasted in order, one per pair
   const readList = (b) => (!PPRO && keyRead && keyRead.pairs.length > 1 && keyRead.all !== false && b === ed.b && ed.name === 'From keyframes' && !isMulti(ed) && keyRead.pairs[keyRead.i] && String(fromAE(keyRead.pairs[keyRead.i].curve).map(r3)) === String(ed.b) ? keyRead.pairs.map((k) => ({ outInf: k.curve.outInf, inInf: k.curve.inInf, outRatio: k.curve.outRatio, inRatio: k.curve.inRatio, hold: !!k.hold, linear: !!k.linear })) : null);
-  const skipNote = (r) => (r && r.skipped && r.skipped.length ? ` · no selected keyframes on ${r.skipped.join(', ')}` : '');
+  const skipNote = (r) => (r && r.skipped && r.skipped.length ? ` · no selected keyframes on ${r.skipped.join(', ')}` : '') + (r && r.failed ? ` · ${r.failed} could not take it (${r.why})` : '');
   const applyCurve = (name, b, btn) => { const L = readList(b); if (L) return (remember('curve:' + name), run(btn, host('nt_curveApplyList', L), (r) => `${plural(r.graphs, 'graph')} pasted in order · ${plural(r.count, 'keyframe pair')}${skipNote(r)}${r.flat ? ` · ${tr('Position can’t go past its keyframes: separate its dimensions (right-click › Separate Dimensions) for that')}` : ''}`)); return applyCurve1(name, b, btn); };
   const applyCurve1 = (name, b, btn) => PPRO ? ppApplyCurve(name, b, btn) : (remember('curve:' + name), run(btn, (b === ed.b && isMulti(ed) ? host('nt_curveApplyPts', curveSegs(b)) : host('nt_curveApply', toAE(b))), (r) => `${name} → ${plural(r.count, 'keyframe pair')}${skipNote(r)}${r.flat ? ` · ${tr('Position can’t go past its keyframes: separate its dimensions (right-click › Separate Dimensions) for that')}` : ''}`));
   // speed graph: speed relative to the average speed (1 = constant speed), like After Effects' speed graph
@@ -1351,13 +1351,14 @@
     status(n ? `${plural(n, 'graph')} imported` : 'Already in your library', n ? 'done' : undefined);
     if (n) render();
   }
+  function importFlowFile(f) { try { addFlow(nreq('fs').readFileSync(f, 'utf8')); } catch { status('Could not read that file', 'err'); } }
   function importFlow() {
     if (NODE && window.cep && window.cep.fs && window.cep.fs.showOpenDialog) {
       const r = window.cep.fs.showOpenDialog(false, false, 'Flow library to import (.flow)', '', ['flow', 'json']);
       let f = ((r && r.data) || [])[0]; if (!f) return;
       if (/^file:/i.test(f)) f = decodeURIComponent(f.replace(/^file:\/\/(localhost)?/i, ''));
       if (!IS_MAC) f = f.replace(/^\/([A-Za-z]:)/, '$1');
-      try { addFlow(nreq('fs').readFileSync(f, 'utf8')); } catch { status('Could not read that file', 'err'); }
+      importFlowFile(f);
       return;
     }
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.flow,.json,application/json';
@@ -1435,14 +1436,9 @@
     try { const c = store.get('cvBg', null); if (c && SFILE) { const path = nreq('path'), fs = nreq('fs'); fs.unlinkSync(path.join(path.dirname(SFILE), 'bg', c.name)); } } catch { /* already gone */ }
     store.set('cvBg', null); applyBg(); loadAmbient(); status('Background removed');
   }
-  function pickBackground() {
+  function setBackgroundFile(f) {
     const kindOf = (n) => (/\.(mp4|webm|m4v|ogv)$/i.test(n) ? 'video' : 'image');
-    if (NODE && SFILE && window.cep && window.cep.fs && window.cep.fs.showOpenDialog) {
-      const r = window.cep.fs.showOpenDialog(false, false, 'Graph background: an image, a GIF or a video', '', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'mp4', 'webm', 'm4v', 'ogv']);
-      let f = ((r && r.data) || [])[0]; if (!f) return;
-      if (/^file:/i.test(f)) f = decodeURIComponent(f.replace(/^file:\/\/(localhost)?/i, ''));
-      if (!IS_MAC) f = f.replace(/^\/([A-Za-z]:)/, '$1');
-      try {
+    try {
         const fs = nreq('fs'), path = nreq('path');
         if (fs.statSync(f).size > 200 * 1024 * 1024) return status('That file is too big for a background (200 MB max)', 'err');
         const dir = path.join(path.dirname(SFILE), 'bg'); fs.mkdirSync(dir, { recursive: true });
@@ -1450,6 +1446,15 @@
         const name = 'background' + path.extname(f).toLowerCase(); fs.copyFileSync(f, path.join(dir, name));
         bgMem = null; store.set('cvBg', { name, kind: kindOf(f), v: Date.now() }); applyBg(); status('Background set', 'done');
       } catch { status('Could not use that file', 'err'); }
+  }
+  function pickBackground() {
+    const kindOf = (n) => (/\.(mp4|webm|m4v|ogv)$/i.test(n) ? 'video' : 'image');
+    if (NODE && SFILE && window.cep && window.cep.fs && window.cep.fs.showOpenDialog) {
+      const r = window.cep.fs.showOpenDialog(false, false, 'Graph background: an image, a GIF or a video', '', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'mp4', 'webm', 'm4v', 'ogv']);
+      let f = ((r && r.data) || [])[0]; if (!f) return;
+      if (/^file:/i.test(f)) f = decodeURIComponent(f.replace(/^file:\/\/(localhost)?/i, ''));
+      if (!IS_MAC) f = f.replace(/^\/([A-Za-z]:)/, '$1');
+      setBackgroundFile(f);
       return;
     }
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,video/*,.gif';
@@ -1611,6 +1616,17 @@
     if (fromBg && !c.accent) root.style.setProperty('--on', ambInfo.accent);
     const accNow = c.accent || (fromBg ? ambInfo.accent : COLOR_DEF.accent); root.style.setProperty('--on-ink', lumOf(accNow) > 0.32 ? '#05050A' : '#FFFFFF');
     if (fromBg && !c.panel) root.style.setProperty('--cv-panel', ambInfo.dark);
+    shareAmbient();
+  }
+  // The second panel (Tools) takes the same glow and accent from the picture: they meet in one small file next to settings.json.
+  function shareAmbient() {
+    try {
+      if (!SFILE) return;
+      const px = nreq('path'), fx = nreq('fs'), c = store.get('cvColors', {}), has = !!(cvState.amb !== false && ambInfo);
+      const data = has ? { on: true, accent: c.accent || ambInfo.accent, dark: ambInfo.dark, url: ambInfo.url, baked: !!ambInfo.baked } : { on: false, accent: c.accent || '' };
+      const txt = JSON.stringify(data);
+      if (txt !== window.__ambLast) { window.__ambLast = txt; fx.writeFileSync(px.join(px.dirname(SFILE), 'ambient.json'), txt); }
+    } catch { /* the second panel keeps its own colours */ }
   }
   // ───────────────────────── small CPU / RAM / disk readouts in the header (like the Task Manager, only tiny)
   const SM_ICON = {
@@ -1947,9 +1963,12 @@
     return ab;
   }
   // programs shipped in bin/ (transcription, audio converter): make sure they can run
+  // tools downloaded by the panel itself live here, outside the extension folder, so reinstalling the panel keeps them
+  function userBinDir() { const path = nreq('path'), os = nreq('os'); return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'uitoolkit', 'bin'); }
   function binPath(name) {
     const path = nreq('path'), fs = nreq('fs');
-    const bin = path.join(extDir(), 'bin', IS_MAC ? 'mac' : 'win', IS_MAC ? name : name + '.exe');
+    let bin = path.join(extDir(), 'bin', IS_MAC ? 'mac' : 'win', IS_MAC ? name : name + '.exe');
+    if (!IS_MAC) { const alt = path.join(userBinDir(), name + '.exe'); if (fs.existsSync(alt)) bin = alt; }
     if (!fs.existsSync(bin)) return null;
     if (IS_MAC) {
       try { fs.chmodSync(bin, 0o755); } catch { /* already fine */ }
@@ -4848,9 +4867,10 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   function rdOutFile(i) {
     const path = nreq('path'), fs = nreq('fs');
     let dir = rdState.dir; if (!dir || !fs.existsSync(dir)) dir = i.project ? path.dirname(i.project) : downloadsDir();
-    const base = String(rdState.title || i.name).replace(/\.mp4$/i, '').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'Render';
-    let f = path.join(dir, base + '.mp4'), n = 2;
-    while (fs.existsSync(f)) f = path.join(dir, `${base} (${n++}).mp4`);
+    const base = String(rdState.title || i.name).replace(/\.(mp4|mov)$/i, '').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'Render';
+    const ext = rdState.quality === 'prores' ? '.mov' : '.mp4';
+    let f = path.join(dir, base + ext), n = 2;
+    while (fs.existsSync(f)) f = path.join(dir, `${base} (${n++})${ext}`);
     return f;
   }
   function rdMsg(t, pct) {
@@ -4882,20 +4902,50 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
       p.on('close', (code) => { clearInterval(wait); if (buf) line(buf); if (job.cancelled) return reject(new Error('CANCELLED')); resolve({ code, tail }); });
     });
   }
-  function ffEncode(ff, inputs, out, i, job, hw) {
-    const aIn = inputs.filter((x) => x === '-i').length > 1 ? '1:a:0' : '0:a:0?';
-    const br = rdBitrate(i), enc = IS_MAC ? 'h264_videotoolbox' : 'h264_mf';
-    const args = ['-hide_banner', '-y', ...inputs, '-map', '0:v:0', '-map', aIn, '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p',
-      '-c:v', enc, '-b:v', String(br), '-maxrate', String(Math.round(br * 1.5)), '-bufsize', String(br * 2), '-r', String(i.fps)];
-    if (!IS_MAC && hw) args.push('-hw_encoding', '1');
-    if (IS_MAC) args.push('-allow_sw', '1', '-profile:v', 'high');
-    args.push('-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-movflags', '+faststart', out);
+  // From the movie After Effects rendered to the file. Same recipe as the AnyFPS panel that works: the frame rate as an exact fraction,
+  // a constant frame rate, a video time scale of one tick per frame and the sound cut to the exact length of the picture.
+  function ffEncode(ff, source, out, rq, job) {
+    const q = rdState.quality, rate = `${rq.n}/${rq.d}`, samples = Math.round((rq.frames * rq.d) / rq.n * 48000);
+    const gcd = (x, y) => { while (y) { const t = x % y; x = y; y = t; } return x; };
+    const clock0 = (rq.n / gcd(rq.n, 48000)) * 48000, clock = clock0 <= 2147483647 ? clock0 : 48000;
+    const args = ['-hide_banner', '-nostdin', '-y', '-r', rate, '-i', source, '-map', '0:v:0', '-map', '0:a:0?'];
+    if (q === 'prores') args.push('-c:a', 'pcm_s24le'); else args.push('-c:a', 'aac', '-b:a', '256k');
+    args.push('-ar', '48000', '-af', `aresample=48000,asetpts=N/SR/TB,apad=whole_len=${samples},atrim=end_sample=${samples}`);
+    if (q === 'prores') {
+      args.push('-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv422p10le', '-c:v', 'prores_ks', '-profile:v', '3', '-vendor', 'apl0', '-colorspace', 'bt709', '-color_range', 'tv');
+    } else {
+      args.push('-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264',
+        '-preset', q === 'max' ? 'slow' : 'fast', '-crf', q === 'max' ? '12' : q === 'small' ? '23' : '16');
+      if (q === 'max') args.push('-tune', 'animation', '-x264-params', 'aq-mode=3');
+      args.push('-colorspace', 'bt709', '-color_range', 'tv');
+    }
+    args.push('-map_metadata', '-1', '-map_chapters', '-1', '-write_tmcd', '0', '-fps_mode', 'cfr', '-r', rate, '-video_track_timescale', String(rq.n), '-movie_timescale', String(clock));
+    if (q !== 'prores') args.push('-movflags', '+faststart');
+    args.push(out);
     return new Promise((resolve) => {
-      const p = nreq('child_process').spawn(ff, args, { windowsHide: true }); job.procs.push(p);
-      let err = ''; p.stderr.on('data', (c) => { err = (err + c).slice(-3000); const m = /frame=\s*(\d+)/.exec(String(c)); if (m) rdMsg(`Making the MP4 · ${m[1]} frames`, null); });
+      const p = nreq('child_process').spawn(ff, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }); job.procs.push(p);
+      let err = ''; p.stderr.on('data', (c) => { err = (err + c).slice(-3000); const m = /frame=\s*(\d+)/.exec(String(c)); if (m) rdMsg(`Making the ${q === 'prores' ? 'MOV' : 'MP4'} · ${m[1]} of ${rq.frames} frames`, Math.min(100, (Number(m[1]) / rq.frames) * 100)); });
       p.on('error', () => resolve({ code: -1, err }));
-      p.on('close', (code) => resolve({ code, err }));
+      p.on('close', (code) => { try { nreq('fs').appendFileSync(nreq('path').join(nlDir('logs'), 'render-log.txt'), `\n\nffmpeg (${q}) exit ${code}\n${args.join(' ')}\n${err.slice(-1200)}\n`); } catch { /* the log is only for support */ } resolve({ code, err }); });
     });
+  }
+  const ffHas = (ff, name) => { try { return nreq('child_process').execFileSync(ff, ['-hide_banner', '-encoders'], { encoding: 'utf8', windowsHide: true }).indexOf(name) >= 0; } catch { return false; } };
+  // official Windows build of FFmpeg (BtbN/FFmpeg-Builds, the build ffmpeg.org links to), downloaded once and kept outside the panel
+  const FF_URL = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip';
+  async function getFfmpeg(job) {
+    if (IS_MAC) throw new Error('FFmpeg is missing from the panel: reinstall uitoolkit');
+    const fs = nreq('fs'), path = nreq('path'), os = nreq('os'), cp = nreq('child_process');
+    const stamp = Date.now(), zip = path.join(os.tmpdir(), `uitoolkit_ffmpeg_${stamp}.zip`), dir = path.join(os.tmpdir(), `uitoolkit_ffmpeg_${stamp}`);
+    try {
+      await download(FF_URL, zip, (got, total) => rdMsg(`Downloading FFmpeg, only the first time · ${Math.round(got / 1e6)}${total ? ' of ' + Math.round(total / 1e6) : ''} MB`, total ? (got / total) * 100 : 0), job);
+      rdMsg('Unpacking FFmpeg…', 100);
+      fs.mkdirSync(dir, { recursive: true });
+      await new Promise((res, rej) => cp.execFile('tar', ['-xf', zip, '-C', dir, '*/bin/ffmpeg.exe'], { windowsHide: true }, (e) => (e ? rej(new Error('Could not unpack FFmpeg: ' + e.message)) : res())));
+      const found = fs.readdirSync(dir).map((d) => path.join(dir, d, 'bin', 'ffmpeg.exe')).find((f) => fs.existsSync(f));
+      if (!found) throw new Error('ffmpeg.exe was not in the download');
+      fs.mkdirSync(userBinDir(), { recursive: true });
+      fs.copyFileSync(found, path.join(userBinDir(), 'ffmpeg.exe'));
+    } finally { try { fs.unlinkSync(zip); } catch { /* not there */ } rmTree(dir); }
   }
   async function runRender(btn) {
     if (PPRO) return ppRender(btn);
@@ -4903,50 +4953,43 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     if (rdJob) return status('A render is already running', 'err');
     const info = await host('nt_renderInfo');
     if (!info.ok) { flash(btn, false); return status(ERR[info.error] || info.error, 'err'); }
-    if (!info.project) { flash(btn, false); return status(ERR.RENDER_UNSAVED, 'err'); }
-    const bin = aerenderPath(info);
-    if (!bin) { flash(btn, false); return status(ERR.RENDER_NO_AERENDER, 'err'); }
     const fs = nreq('fs'), path = nreq('path'), os = nreq('os');
     const job = { procs: [], cancelled: false, t0: Date.now(), name: info.name, pct: 0, msg: '' }; rdJob = job; render();
     const tmp = path.join(os.tmpdir(), `uitoolkit_render_${Date.now()}`);
+    let timer = null, out = '';
     try {
-      rdMsg(info.dirty ? 'Saving the project…' : 'Getting ready…', 0);
-      const sv = await host('nt_renderSave', {});
-      if (!sv.ok) throw new Error(ERR[sv.error] || sv.error);
+      { const fb = binPath('ffmpeg'); if (!fb || (rdState.quality !== 'prores' && !ffHas(fb, 'libx264'))) await getFfmpeg(job); }
       fs.mkdirSync(tmp, { recursive: true });
-      // a copy of the saved project, rendered by aerender with its own default output module (a lossless movie:
-      // no template looked up by name, nothing put in this After Effects' render queue), then made into an MP4 here
-      const copy = path.join(tmp, 'project.aep'); fs.copyFileSync(sv.project, copy);
-      const out = rdOutFile(info), [s, e, total] = rdRange(info);
-      const args = ['-project', copy, '-comp', info.name, '-s', String(s), '-e', String(e), '-close', 'DO_NOT_SAVE_CHANGES', '-output', path.join(tmp, 'render_[#####].mov')];
-      if (parseFloat(info.ver) >= 22) args.push('-mfr', 'ON', '100');
-      const r = await aerender(bin, args, total, s, job, 'Rendering');
-      try { fs.writeFileSync(path.join(nlDir('logs'), 'render-log.txt'), `${new Date().toISOString()}\n${bin}\n${args.join(' ')}\n\n${r.tail}`); } catch { /* notes for support */ }
-      const got = fs.readdirSync(tmp).filter((x) => /^render/i.test(x) && fs.statSync(path.join(tmp, x)).size > 0).sort();
-      if (!got.length) throw new Error(rdError(r.tail));
-      let inputs;
-      const movs = got.filter((x) => /\.(mov|avi|mp4|m4v|mxf)$/i.test(x)), wavs = got.filter((x) => /\.(wav|aif|aiff)$/i.test(x)), imgs = got.filter((x) => !movs.includes(x) && !wavs.includes(x));
-      if (movs.length) inputs = ['-i', path.join(tmp, movs[0])];
-      else if (imgs.length === 1) inputs = ['-i', path.join(tmp, imgs[0])];
-      else if (!imgs.length) throw new Error(rdError(r.tail));
-      else { // the default output module makes images: the sequence
-        const m = /^(.*?)(\d+)(\.[^.]+)$/.exec(imgs[0]); if (!m) throw new Error(rdError(r.tail));
-        inputs = ['-framerate', String(info.fps), '-start_number', String(Number(m[2])), '-i', path.join(tmp, `${m[1]}%0${m[2].length}d${m[3]}`)];
-      }
-      if (wavs.length && !movs.length) inputs.push('-i', path.join(tmp, wavs[0]));
-      const ff = binPath('ffmpeg'); if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall uitoolkit');
-      rdMsg('Making the MP4…', 100);
-      let enc = await ffEncode(ff, inputs, out, info, job, true);
-      if (enc.code !== 0 && !job.cancelled) enc = await ffEncode(ff, inputs, out, info, job, false);
+      out = rdOutFile(info);
+      // After Effects renders the comp itself through its render queue, which carries the sound; the panel keeps running meanwhile
+      const t0 = Date.now(); rdMsg('Rendering in After Effects · Esc there stops it', 0);
+      timer = setInterval(() => rdMsg(`Rendering in After Effects · ${fmtTime((Date.now() - t0) / 1000)} · Esc there stops it`, null), 1000);
+      const rq = await host('nt_renderQueue', { folder: tmp, range: rdState.range, audio: !!info.audio });
+      clearInterval(timer); timer = null;
+      if (!rq.ok) throw new Error(rq.error === 'CANCELLED' ? 'CANCELLED' : (ERR[rq.error] || rq.error));
       if (job.cancelled) throw new Error('CANCELLED');
-      if (enc.code !== 0 || !fs.existsSync(out)) throw new Error(`The MP4 couldn’t be made: ${String(enc.err).trim().split('\n').filter((x) => x.trim() && !/^\s*(frame=|size=|Press \[q\])/.test(x)).slice(-2).join(' · ')}`);
+      const source = path.join(tmp, `frames.${rq.ext}`), ff = binPath('ffmpeg');
+      if (!ff) throw new Error('FFmpeg is missing from the panel: reinstall uitoolkit');
+      let noAudio = false;
+      try {
+        const pr = nreq('child_process').spawnSync(ff, ['-hide_banner', '-i', source], { encoding: 'utf8', windowsHide: true });
+        const si = String(pr.stderr || '').split('\n').filter((x) => /Stream #|Duration/.test(x)).join('\n');
+        noAudio = !!info.audio && !/Audio:/.test(si);
+        fs.writeFileSync(path.join(nlDir('logs'), 'render-log.txt'), `${new Date().toISOString()}\nWhat After Effects rendered (${rq.n}/${rq.d} fps, ${rq.frames} frames):\n${si}\n`);
+      } catch { /* the log is only for support */ }
+      rdMsg(`Making the ${rdState.quality === 'prores' ? 'MOV' : 'MP4'}…`, 0);
+      const enc = await ffEncode(ff, source, out, rq, job);
+      if (job.cancelled) throw new Error('CANCELLED');
+      if (enc.code !== 0 || !fs.existsSync(out)) throw new Error(`The file couldn’t be made: ${String(enc.err).trim().split('\n').filter((x) => x.trim() && !/^\s*(frame=|size=|Press \[q\])/.test(x)).slice(-2).join(' · ')}`);
       const mb = fs.statSync(out).size / 1e6, sec = (Date.now() - job.t0) / 1000;
       rdLast = { file: out, name: path.basename(out), mb: Math.round(mb * 10) / 10, sec: Math.round(sec), at: Date.now() }; store.set('renderLast', rdLast);
-      flash(btn, true); status(`Rendered in ${fmtTime(sec)} · ${rdLast.mb} MB`, 'done');
+      flash(btn, true); status(noAudio ? `Rendered · ${rdLast.mb} MB · but After Effects gave no sound: check the audio of the layers and the output module` : `Rendered in ${fmtTime(sec)} · ${rdLast.mb} MB`, noAudio ? 'err' : 'done');
     } catch (e) {
       flash(btn, false);
+      if (out) { try { if (fs.existsSync(out) && e.message !== 'x') fs.unlinkSync(out); } catch { /* stays */ } }
       if (e.message === 'CANCELLED') status('Render cancelled', 'done'); else status(e.message, 'err');
     } finally {
+      if (timer) clearInterval(timer);
       rmTree(tmp); rdJob = null; if (shown('render')) render();
     }
   }
@@ -4958,15 +5001,15 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
     render(v) {
       const busy = !!rdJob;
       v.innerHTML = `<div class="rd">
-        <div class="rd-hero">${ICON.render}<div><b>Render to MP4</b><small id="rdComp">${rdInfo ? esc(`${rdInfo.name} · ${rdInfo.w}×${rdInfo.h} · ${Math.round(rdInfo.fps * 100) / 100} fps`) : 'The active composition'}</small></div></div>
+        <div class="rd-hero">${ICON.render}<div><b>Render</b><small id="rdComp">${rdInfo ? esc(`${rdInfo.name} · ${rdInfo.w}×${rdInfo.h} · ${Math.round(rdInfo.fps * 100) / 100} fps`) : 'The active composition'}</small></div></div>
         <div class="row"><span class="cap">Range</span><div class="seg grow" id="rdRange">${[['work', 'Work area'], ['comp', 'Whole comp']].map(([k, n]) => `<button data-r="${k}" class="${rdState.range === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-        <div class="row"><span class="cap">File</span><div class="seg grow" id="rdQ">${[['best', 'Best quality'], ['small', 'Smaller file']].map(([k, n]) => `<button data-q="${k}" class="${rdState.quality === k ? 'on' : ''}" title="${n} · ${k === 'best' ? 'Clean picture, a normal size for an MP4 (about 14 Mbit/s in 1080p 30 fps)' : 'Half the size, still good for social media'}">${n}</button>`).join('')}</div></div>
+        <div class="row"><span class="cap">File</span><div class="seg grow" id="rdQ">${[['best', 'Best quality'], ['small', 'Smaller file'], ['max', 'Max MP4'], ['prores', 'Max MOV']].map(([k, n]) => `<button data-q="${k}" class="${rdState.quality === k ? 'on' : ''}" title="${n} · ${({ best: 'H.264 (x264) at constant quality, CRF 16: a clean picture, plays everywhere', small: 'The same with CRF 23: about half the size, still good for social media', max: 'For anime: x264 at CRF 12, slow preset, tuned for animation. A big file, the best an MP4 can look', prores: 'ProRes 422 HQ in a MOV: practically lossless and very large, for editing or an archive' })[k]}">${n}</button>`).join('')}</div></div>
         <div class="row"><span class="cap">Name</span><input class="in grow" id="rdTitle" value="${esc(rdState.title)}" placeholder="${esc(rdInfo ? rdInfo.name : 'Name of the comp')}" spellcheck="false" title="File name · Empty: the name of the comp"></div>
         <div class="row rd-dir"><span class="cap">Folder</span><span class="grow rd-path" id="rdDir" title="${esc(rdState.dir || 'Next to the project')}">${esc(rdState.dir ? nreqSafeBase(rdState.dir) : 'Next to the project')}</span><button class="b" id="rdPick">${ICON.folder}<span class="lbl">Change</span></button></div>
         ${busy ? `<div class="mk-run"><div class="mk-track"><i id="rdBar" style="width:${rdJob.pct || 0}%"></i></div><span id="rdMsg">${esc(rdJob.msg || 'Getting ready…')}</span><button class="b" id="rdStop">${ICON.x}<span class="lbl">Cancel</span></button></div>`
-          : `<button class="b main big needs-comp" id="rdGo" title="Render · The active comp, frame rate of the comp, H.264 MP4 with its sound">${ICON.render}<span class="lbl">Render MP4</span></button>`}
-        <div class="rd-note">${ICON.eye}<span>It renders in the background: you can keep working. After Effects is slower meanwhile, and heavy previews (RAM preview, big effects) can make it crash: save often.</span></div>
-        <div class="bx-hint">The project is saved first, then a copy of it is rendered. Same frame rate and size as the comp.</div>
+          : `<button class="b main big needs-comp" id="rdGo" title="Render · The active comp at the frame rate of the comp, with its sound (the file type is the one chosen above)">${ICON.render}<span class="lbl">Render</span></button>`}
+        <div class="rd-note">${ICON.eye}<span>After Effects renders the comp itself, so it is busy until that is done (Esc in After Effects stops it). Then this panel makes the file.</span></div>
+        <div class="bx-hint">Same frame rate, size and sound as the comp. Work area or the whole comp, as chosen above.</div>
         ${rdLast && !busy ? `<div class="rd-last"><div class="grow"><b>${esc(rdLast.name)}</b><small>${rdLast.mb} MB · ${fmtTime(rdLast.sec)}</small></div><button class="b" id="rdOpen">${ICON.folder}<span class="lbl">Show</span></button><button class="b needs-comp" id="rdImp" title="Import · Puts the MP4 in the project">${ICON.download}<span class="lbl">Import</span></button></div>` : ''}
       </div>`;
       const save = () => store.set('render', rdState);
@@ -7878,4 +7921,22 @@ if ([System.Windows.Forms.Clipboard]::ContainsText()) { 'text:' + [System.Window
   addEventListener('focus', used);
   setTimeout(pollNow, 1800); setInterval(() => { if (!outside && !document.hidden && Date.now() - usedAt < 4000) pollNow(); }, 1500);
   window.__uitoolkit = { _rate: { tick: rateTick, show: showRate, flush: rateFlush }, go, openPal, analyze, status, setSize, showUpdate, showGuide, hideGuide, play, stop, doSnap, openOptions: () => $('#btnTabSettings').click(), openMenu: () => $('#btnMenu').click() };
+  // drag and drop (js/drop.js): what each tab does with files or folders dropped on the panel
+  if (window.__uiDrop && NODE) {
+    const MEDIA = /^\.(png|jpe?g|gif|webp|bmp|mp4|webm|m4v|ogv)$/;
+    window.__uiDrop.add({
+      active: () => shown('presets'), label: 'Drop the folder with your .ffx presets',
+      accept: (it) => it.length === 1 && it[0].dir,
+      drop: (it) => { ffxState.dir = it[0].path; ffxState.cat = ''; ffxList = null; ffxLimit = 60; ffxSave(); render(); }
+    });
+    window.__uiDrop.add({
+      active: () => shown('curves'), label: 'Drop a .flow file to import it, or an image, GIF or video for the graph background',
+      accept: (it) => it.some((x) => !x.dir && (x.ext === '.flow' || x.ext === '.json' || MEDIA.test(x.ext))),
+      drop: (it) => {
+        const fl = it.filter((x) => !x.dir && (x.ext === '.flow' || x.ext === '.json')), md = it.find((x) => !x.dir && MEDIA.test(x.ext));
+        fl.forEach((x) => importFlowFile(x.path));
+        if (!fl.length && md) setBackgroundFile(md.path);
+      }
+    });
+  }
 })();

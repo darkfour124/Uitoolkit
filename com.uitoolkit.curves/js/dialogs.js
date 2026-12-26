@@ -68,8 +68,20 @@
   ].join('\n');
   const B64 = Buffer.from(PS, 'utf16le').toString('base64');
 
+  // bin/win/dlg.exe (source: bin/src/dlg.cpp) is the same dialog as a tiny program: no PowerShell to start, so it opens at once
+  const EXE = (() => { try { return decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\/[^/]*$/, '') + '/bin/win/dlg.exe'; } catch (e) { return ''; } })();
+  const HAVE = (() => { try { return !!EXE && require('fs').existsSync(EXE); } catch (e) { return false; } })();
+  const viaExe = (mode, title, init, filter, name, multi) => {
+    if (!HAVE) return null;
+    try {
+      const out = cp.execFileSync(EXE, [mode, title || '', init || '', filter || '', name || '', multi ? '1' : '0'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      const a = JSON.parse(String(out).replace(/^\uFEFF/, '').trim() || '[]');
+      return Array.isArray(a) ? a.map((p) => String(p).replace(/\\/g, '/')) : null;
+    } catch (e) { return null; }
+  };
+
   // warm-up: loads Windows Forms and builds the folder picker once, in the background, so the first dialog opens quicker
-  setTimeout(() => { try { cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', B64], { env: Object.assign({}, process.env, { DLG_MODE: 'warm' }), windowsHide: true, stdio: 'ignore' }).on('error', () => {}); } catch (e) { /* not needed */ } }, 4000);
+  if (!HAVE) setTimeout(() => { try { cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', B64], { env: Object.assign({}, process.env, { DLG_MODE: 'warm' }), windowsHide: true, stdio: 'ignore' }).on('error', () => {}); } catch (e) { /* not needed */ } }, 4000);
 
   const filt = (types) => {
     const t = (types || []).filter(Boolean).map((x) => String(x).replace(/^[*.]+/, ''));
@@ -86,7 +98,8 @@
       return Array.isArray(a) ? a.map((p) => String(p).replace(/\\/g, '/')) : null;
     } catch (e) { return null; }
   };
-  const pickOpen = (multi, dir, title, init, types) => run({ DLG_MODE: dir ? 'folder' : 'open', DLG_MULTI: multi ? '1' : '0', DLG_TITLE: title || '', DLG_INIT: String(init || '').replace(/\//g, '\\'), DLG_FILTER: dir ? '' : filt(types) });
+  const pickOpen = (multi, dir, title, init, types) => { const bs = String(init || '').replace(/\//g, '\\'), x = viaExe(dir ? 'folder' : 'open', title, bs, dir ? '' : filt(types), '', multi); return x !== null ? x : pickPs(multi, dir, title, init, types); };
+  const pickPs = (multi, dir, title, init, types) => run({ DLG_MODE: dir ? 'folder' : 'open', DLG_MULTI: multi ? '1' : '0', DLG_TITLE: title || '', DLG_INIT: String(init || '').replace(/\//g, '\\'), DLG_FILTER: dir ? '' : filt(types) });
 
   fs.showOpenDialog = function (multi, dir, title, init, types) {
     const r = pickOpen(multi, dir, title, init, types);
@@ -99,7 +112,8 @@
     return { err: 0, data: r };
   };
   fs.showSaveDialogEx = function (title, init, types, name) {
-    const r = run({ DLG_MODE: 'save', DLG_TITLE: title || '', DLG_INIT: String(init || '').replace(/\//g, '\\'), DLG_NAME: name || '', DLG_FILTER: filt(types) });
+    const bs = String(init || '').replace(/\//g, '\\'), x = viaExe('save', title, bs, filt(types), name, false);
+    const r = x !== null ? x : run({ DLG_MODE: 'save', DLG_TITLE: title || '', DLG_INIT: String(init || '').replace(/\//g, '\\'), DLG_NAME: name || '', DLG_FILTER: filt(types) });
     if (r === null) return old.save ? old.save.apply(fs, arguments) : { err: 1, data: '' };
     return { err: 0, data: r[0] || '' };
   };

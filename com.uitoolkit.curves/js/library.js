@@ -123,7 +123,8 @@
   const show = (on) => { if (!on) stopPlay(); page.hidden = !on; view.style.display = on ? 'none' : ''; tab.classList.toggle('on', on); if (on) { tabs.querySelectorAll('[data-tab]').forEach((t) => t.classList.remove('on')); render(); } };
   tab.onclick = () => show(true);
   tabs.addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { show(false); t.classList.add('on'); } });
-  const keep = () => { if (!tabs.contains(tab)) tabs.appendChild(tab); };
+  // the Library tab goes at the end, and the Render tab (added by the panel itself) after it
+  const keep = () => { if (!tabs.contains(tab)) tabs.appendChild(tab); const r = tabs.querySelector('[data-tab="render"]'); if (r && tabs.lastElementChild !== r) tabs.appendChild(r); };
   new MutationObserver(keep).observe(tabs, { childList: true });
   keep();
 
@@ -283,6 +284,13 @@
   }, { passive: false });
   let armed = 0;
   page.addEventListener('contextmenu', (e) => { const p = e.target.closest('[data-pin]'); if (p) { e.preventDefault(); pins = pins.filter((x) => x !== p.dataset.pin); set('pins', pins); render(); } });
+  if (window.__uiDrop) {
+    window.__uiDrop.add({
+      active: () => !!page && page.offsetParent !== null, label: 'Drop the folder with your clips',
+      accept: (it) => it.length === 1 && it[0].dir,
+      drop: (it) => { root = cur = it[0].path; set('root', root); set('cur', cur); render(); }
+    });
+  }
   page.addEventListener('click', (e) => {
     const t = e.target;
     const a = t.closest('[data-a]');

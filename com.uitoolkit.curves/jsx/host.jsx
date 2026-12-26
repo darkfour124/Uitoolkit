@@ -121,7 +121,7 @@ function nt_create(type, opts) {
 }
 
 // ───────────────────────── CURVES (temporal ease, stored as ratios of the average speed)
-function nt_isEaseable(p) { return p && p.propertyType === PropertyType.PROPERTY && p.numKeys > 1 && p.propertyValueType !== PropertyValueType.NO_VALUE && p.propertyValueType !== PropertyValueType.CUSTOM_VALUE && p.propertyValueType !== PropertyValueType.SHAPE && p.propertyValueType !== PropertyValueType.TEXT_DOCUMENT && p.propertyValueType !== PropertyValueType.MARKER; }
+function nt_isEaseable(p) { return p && p.propertyType === PropertyType.PROPERTY && p.numKeys > 1 && p.propertyValueType !== PropertyValueType.NO_VALUE && p.propertyValueType !== PropertyValueType.SHAPE && p.propertyValueType !== PropertyValueType.TEXT_DOCUMENT && p.propertyValueType !== PropertyValueType.MARKER; }
 // Length of the motion path between key k and k+1. After Effects measures the speed of a spatial
 // property (Position…) along its curved path, not along the straight line: a curved path is longer,
 // so the eases must use this length to come out exactly like in After Effects' own graph.
@@ -138,7 +138,11 @@ function nt_pathLen(p, k, v1, v2) {
   }
   return len;
 }
+// a value without numbers (Channel Range of Hue/Saturation, curves…): no speed to measure, After Effects only keeps the influence there
+function nt_noNumbers(p) { return p.propertyValueType === PropertyValueType.CUSTOM_VALUE; }
+function nt_safeVal(p, k) { if (nt_noNumbers(p)) return ''; try { return nt_fmtVal(p.keyValue(k)); } catch (e) { return ''; } }
 function nt_avgSpeeds(p, k) { // per-dimension average speed between key k and k+1
+  if (nt_noNumbers(p)) return [0];
   var v1 = p.keyValue(k), v2 = p.keyValue(k + 1), dt = p.keyTime(k + 1) - p.keyTime(k);
   if (dt <= 0) dt = 1e-6;
   var spatial = p.isSpatial;
@@ -208,15 +212,15 @@ function nt_pairInfo(p, k, fps) {
   try { hold = p.keyOutInterpolationType(k) === KeyframeInterpolationType.HOLD; } catch (e3) {}
   // which way the value goes on that dimension (speeds in After Effects are signed for non-spatial values)
   var sg = 1;
-  if (!p.isSpatial) { var w1 = p.keyValue(k), w2 = p.keyValue(k + 1); if (!(w1 instanceof Array)) { w1 = [w1]; w2 = [w2]; } if (w2[Math.min(di, w2.length - 1)] < w1[Math.min(di, w1.length - 1)]) sg = -1; }
+  if (!p.isSpatial && !nt_noNumbers(p)) { var w1 = p.keyValue(k), w2 = p.keyValue(k + 1); if (!(w1 instanceof Array)) { w1 = [w1]; w2 = [w2]; } if (w2[Math.min(di, w2.length - 1)] < w1[Math.min(di, w1.length - 1)]) sg = -1; }
   var flat = !(avg * Math.max(1e-6, t2 - t1) > 1e-4); // the two keyframes have the same value: no shape to copy
-  var cl = function (x) { return Math.max(-8, Math.min(8, x)); };
+  var cl = function (x) { return Math.max(-2000, Math.min(2000, x)); };
   var outR = flat ? 0 : cl((o.speed * sg) / avg), inR = flat ? 0 : cl((n.speed * sg) / avg);
   if (p.isSpatial) { outR = flat ? 0 : cl(Math.abs(o.speed) / avg); inR = flat ? 0 : cl(Math.abs(n.speed) / avg); }
   return {
     prop: p.name, layer: lay, k1: k, k2: k + 1,
     t1: t1, t2: t2, frames: Math.round((t2 - t1) * fps), fps: fps,
-    v1: nt_fmtVal(p.keyValue(k)), v2: nt_fmtVal(p.keyValue(k + 1)),
+    v1: nt_safeVal(p, k), v2: nt_safeVal(p, k + 1),
     outInf: Math.round(o.influence * 10) / 10, inInf: Math.round(n.influence * 10) / 10,
     outSpeed: Math.round(Math.abs(o.speed) * 10) / 10, inSpeed: Math.round(Math.abs(n.speed) * 10) / 10, avg: Math.round(avg * 10) / 10,
     linear: lin, hold: hold, flat: flat,
@@ -236,8 +240,8 @@ function nt_curveRead() {
 function nt_applyPair(p, k, c) {
   if (c.hold) { try { p.setInterpolationTypeAtKey(k, p.keyInInterpolationType(k), KeyframeInterpolationType.HOLD); } catch (eH) {} return false; }
   if (c.linear) { try { p.setInterpolationTypeAtKey(k, p.keyInInterpolationType(k), KeyframeInterpolationType.LINEAR); p.setInterpolationTypeAtKey(k + 1, KeyframeInterpolationType.LINEAR, p.keyOutInterpolationType(k + 1)); } catch (eL) {} return false; }
-  var flat = false, avg = nt_avgSpeeds(p, k), dims = p.keyOutTemporalEase(k).length;
-  if (!p.isSpatial) { var w1 = p.keyValue(k), w2 = p.keyValue(k + 1); if (!(w1 instanceof Array)) { w1 = [w1]; w2 = [w2]; } for (var sd = 0; sd < avg.length && sd < w1.length; sd++) if (w2[sd] < w1[sd]) avg[sd] = -avg[sd]; }
+  var flat = false, avg = nt_avgSpeeds(p, k), dims = Math.max(1, p.keyOutTemporalEase(k).length);
+  if (!p.isSpatial && !nt_noNumbers(p)) { var w1 = p.keyValue(k), w2 = p.keyValue(k + 1); if (!(w1 instanceof Array)) { w1 = [w1]; w2 = [w2]; } for (var sd = 0; sd < avg.length && sd < w1.length; sd++) if (w2[sd] < w1[sd]) avg[sd] = -avg[sd]; }
   var outE = [], inE = [];
   for (var d = 0; d < dims; d++) {
     var a = avg[Math.min(d, avg.length - 1)];
@@ -257,9 +261,13 @@ function nt_curveApply(c) {
   return nt_run('Apply curve', function (comp) {
     var pairs = nt_selectedPairs(comp);
     if (!pairs.length) return nt_err('NO_KEYS');
-    var done = 0, flat = false;
-    for (var i = 0; i < pairs.length; i++) { if (nt_applyPair(pairs[i][0], pairs[i][1], { outInf: c.outInf, inInf: c.inInf, outRatio: c.outRatio, inRatio: c.inRatio })) flat = true; done++; }
-    return nt_ok({ count: done, flat: flat, skipped: nt_skippedLayers(comp, pairs) });
+    var done = 0, flat = false, failed = 0, why = '';
+    for (var i = 0; i < pairs.length; i++) {
+      try { if (nt_applyPair(pairs[i][0], pairs[i][1], { outInf: c.outInf, inInf: c.inInf, outRatio: c.outRatio, inRatio: c.inRatio })) flat = true; done++; }
+      catch (e1) { failed++; why = String(pairs[i][0].name) + ': ' + String(e1.message || e1); }
+    }
+    if (!done && failed) return nt_err(why);
+    return nt_ok({ count: done, flat: flat, failed: failed, why: why, skipped: nt_skippedLayers(comp, pairs) });
   });
 }
 // Paste the graphs read with "Read keys", in order: the 1st read pair goes on the 1st selected pair, the 2nd on
@@ -269,13 +277,15 @@ function nt_curveApplyList(list) {
     var pairs = nt_selectedPairs(comp);
     if (!pairs.length) return nt_err('NO_KEYS');
     if (!list || !list.length) return nt_err('NO_KEYS');
-    var done = 0, flat = false, cur = null, j = 0;
+    var done = 0, flat = false, failed = 0, why = '', cur = null, j = 0;
     for (var i = 0; i < pairs.length; i++) {
       if (pairs[i][0] !== cur) { cur = pairs[i][0]; j = 0; } // each property starts again from the first graph
-      if (nt_applyPair(pairs[i][0], pairs[i][1], list[j % list.length])) flat = true;
-      j++; done++;
+      try { if (nt_applyPair(pairs[i][0], pairs[i][1], list[j % list.length])) flat = true; done++; }
+      catch (e1) { failed++; why = String(pairs[i][0].name) + ': ' + String(e1.message || e1); }
+      j++;
     }
-    return nt_ok({ count: done, flat: flat, graphs: list.length, skipped: nt_skippedLayers(comp, pairs) });
+    if (!done && failed) return nt_err(why);
+    return nt_ok({ count: done, flat: flat, failed: failed, why: why, graphs: list.length, skipped: nt_skippedLayers(comp, pairs) });
   });
 }
 
@@ -2161,6 +2171,75 @@ function nt_renderPrep(o) {
   // adding and removing the queue item marks the project as changed: it was saved just before
   try { if (!wasDirty && app.project.dirty) app.project.save(); } catch (e4) {}
   return nt_ok({ project: app.project.file.fsName, templates: found });
+}
+// ── Render: the active comp rendered by this After Effects through its render queue (the way that carries the sound of the comp),
+// to a movie in o.folder, for the encoder. Only a temporary item is added; items that were already queued are put aside and back.
+function nt_rqPick(names, patterns) { var j, i; for (j = 0; j < patterns.length; j++) for (i = 0; i < names.length; i++) if (patterns[j].test(names[i])) return names[i]; return null; }
+// the exact frame rate as a fraction (23.976 is 24000/1001, not 23.976)
+function nt_rqRate(c) {
+  var v = 1 / c.frameDuration, fixed = c.frameRate, ntsc = [24, 30, 48, 60, 120, 240], i, n, d, a, b, t;
+  for (i = 0; i < ntsc.length; i++) { n = ntsc[i] * 1000; if (Math.abs(v - n / 1001) < 0.0000005 || Math.abs(fixed - n / 1001) < 0.000008) return [n, 1001]; }
+  d = 1000000; n = Math.round(v * d); a = n; b = d; while (b) { t = a % b; a = b; b = t; }
+  return [n / a, d / a];
+}
+// an output module that gives a QuickTime / AVI movie in RGB at the size of the comp, with the sound on
+function nt_rqTemplate(r, needsAudio) {
+  var om = r.outputModule(1), names = om.templates, name, i, s, fmt;
+  name = nt_rqPick(names, [/^AnyFPS MOV$/i, /^uitoolkit$/i, /^High Quality$/i, /^Высокое качество$/i, /^Lossless$/i, /^Без потерь$/i]);
+  if (name) {
+    om.applyTemplate(name);
+    if (needsAudio && om.getSettings(GetSettingsFormat.STRING)['Output Audio'] === 'Off') {
+      try { om.setSetting('Output Audio', 'Auto'); } catch (e1) {}
+      if (om.getSettings(GetSettingsFormat.STRING)['Output Audio'] === 'Off') name = null;
+    }
+  }
+  if (!name) { // another language of After Effects: look at what the templates do
+    for (i = 0; i < names.length; i++) {
+      if (/^_HIDDEN/i.test(names[i])) continue;
+      try {
+        om.applyTemplate(names[i]); s = om.getSettings(GetSettingsFormat.STRING);
+        if (/^(QuickTime|AVI)$/i.test(s.Format) && s.Channels === 'RGB' && s.Resize === 'false' && s.Crop === 'false' && (!needsAudio || s['Output Audio'] !== 'Off')) { name = names[i]; break; }
+      } catch (e2) {}
+    }
+  }
+  if (!name) throw new Error('No output module for a movie with sound was found: save a QuickTime one with Audio Output on, named uitoolkit');
+  om.applyTemplate(name);
+  fmt = String(om.getSettings(GetSettingsFormat.STRING).Format);
+  if (!/^(AVI|QuickTime)$/i.test(fmt)) throw new Error('The output module has to be QuickTime or AVI');
+  return /^AVI$/i.test(fmt) ? 'avi' : 'mov';
+}
+function nt_renderQueue(o) {
+  var comp = nt_comp(); if (!comp) return nt_err('NO_COMP');
+  var rq = app.project.renderQueue;
+  if (rq.rendering) return nt_err('The render queue of After Effects is busy: wait for it to finish');
+  var fd = comp.frameDuration, total = Math.round(comp.duration / fd), first, count, off = [], r = null, i, old, ext, rate, best, src, dir, result;
+  if (o.range === 'comp') { first = 0; count = total; } else { first = Math.round(comp.workAreaStart / fd); count = Math.round(comp.workAreaDuration / fd); }
+  if (count < 1 || first < 0 || first + count > total) return nt_err('Set the work area with B and N');
+  dir = new Folder(o.folder); if (!dir.exists) return nt_err('The temporary folder is missing');
+  rate = nt_rqRate(comp);
+  try {
+    for (i = 1; i <= rq.numItems; i++) { old = rq.item(i); if (old.status === RQItemStatus.QUEUED) { off.push(old); old.render = false; } }
+    r = rq.items.add(comp);
+    best = nt_rqPick(r.templates, [/^Best Settings$/i, /^Наилучшие настройки$/i, /^Оптимальные настройки$/i]);
+    if (best) r.applyTemplate(best);
+    ext = nt_rqTemplate(r, !!o.audio);
+    src = new File(dir.fullName + '/frames.' + ext);
+    if (src.exists) src.remove();
+    r.outputModule(1).file = src;
+    r.outputModule(1).postRenderAction = PostRenderAction.NONE;
+    r.timeSpanStart = first * fd; r.timeSpanDuration = count * fd;
+    if (Math.round(r.timeSpanStart / fd) !== first || Math.round(r.timeSpanDuration / fd) !== count) throw new Error('After Effects did not take the range');
+    r.skipFrames = 0; r.render = true;
+    rq.render();
+    if (r.status === RQItemStatus.USER_STOPPED) result = nt_err('CANCELLED');
+    else if (r.status !== RQItemStatus.DONE || !src.exists || src.length === 0) result = nt_err('After Effects did not finish the render: check its render queue and the free space');
+    else result = nt_ok({ ext: ext, n: rate[0], d: rate[1], frames: count });
+  } catch (e) { result = nt_err(String(e.message || e)); }
+  finally {
+    try { if (r) r.remove(); } catch (e3) {}
+    for (i = 0; i < off.length; i++) { try { off[i].render = true; } catch (e4) {} }
+  }
+  return result;
 }
 // imports the finished MP4 into the project (asked from the Render page)
 function nt_renderImport(path) {
