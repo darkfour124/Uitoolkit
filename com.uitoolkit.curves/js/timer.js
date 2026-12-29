@@ -35,16 +35,36 @@
   box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:28px;max-height:60%;overflow:auto;z-index:60;padding:10px;border-radius:12px;background:#151518;border:1px solid #333;color:#eee;font-size:11px';
   box.hidden = true;
   document.body.appendChild(box);
+  const BTN = 'flex:none;border:0;background:transparent;color:#777;font:inherit;font-size:12px;line-height:1;padding:2px 4px;border-radius:5px;cursor:pointer';
   const list = () => {
     const d = load(); box.textContent = '';
     const rows = d ? Object.entries(d.projects).sort((a, b) => b[1] - a[1]) : [];
     (rows.length ? rows : [['No time yet', 0]]).forEach(([name, ms]) => {
       const r = document.createElement('div'), n = document.createElement('span'), t = document.createElement('b');
-      r.style.cssText = 'display:flex;gap:8px;padding:3px 0';
+      r.style.cssText = 'display:flex;align-items:center;gap:8px;padding:3px 0';
       n.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
       n.textContent = path.basename(name); n.title = name; t.textContent = fmt(ms);
-      r.append(n, t); box.appendChild(r);
+      r.append(n, t);
+      if (rows.length) { // remove this project from the list
+        const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Remove from the list';
+        x.style.cssText = BTN;
+        x.addEventListener('mouseenter', () => { x.style.color = '#ff5a5a'; x.style.background = 'rgba(255,90,90,.12)'; });
+        x.addEventListener('mouseleave', () => { x.style.color = '#777'; x.style.background = 'transparent'; });
+        x.addEventListener('click', (e) => { e.stopPropagation(); const cur = load(); delete cur.projects[name]; save(cur); list(); });
+        r.appendChild(x);
+      }
+      box.appendChild(r);
     });
+    if (rows.length > 1) { // clear everything: asks once more
+      const c = document.createElement('button'); c.textContent = 'Clear all'; c.style.cssText = BTN + ';margin-top:6px;width:100%;border:1px solid #333;padding:6px';
+      let armed = false, tm = 0;
+      c.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!armed) { armed = true; c.textContent = 'Click again to clear all'; c.style.color = '#ff5a5a'; tm = setTimeout(() => { armed = false; c.textContent = 'Clear all'; c.style.color = '#777'; }, 3000); return; }
+        clearTimeout(tm); const cur = load(); cur.projects = {}; save(cur); list();
+      });
+      box.appendChild(c);
+    }
   };
   btn.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) list(); });
 
