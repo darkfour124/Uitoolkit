@@ -1,19 +1,9 @@
 {
-  "version": "4.4.7",
+  "version": "4.5.2",
   "notes": [
-    "SpeedX: instant, exact frames, Time Remap and trim at the last key",
-    "Render tab: MP4 with sound at any frame rate, Max MP4 for anime and ProRes MOV",
-    "The modern Windows file dialog, opens at once",
-    "Drag folders and files onto the panel",
-    "Curves: copying matches what was applied, Channel Range works",
-    "Timer: remove projects from the list"
+    "SpeedX: the keyframes open right away, like pressing U"
   ],
   "notes_ru": [
-    "SpeedX: мгновенно, точные кадры, Time Remap и обрезка по последнему ключу",
-    "Вкладка Render: MP4 со звуком в любом fps, Max MP4 для аниме и ProRes MOV",
-    "Современный проводник Windows, открывается сразу",
-    "Файлы и папки можно перетаскивать на панель",
-    "Кривые: копируется то, что применено, работает Channel Range",
-    "Таймер: проекты можно удалять из списка"
+    "SpeedX: сразу открывает ключи, как по клавише U"
   ]
 }

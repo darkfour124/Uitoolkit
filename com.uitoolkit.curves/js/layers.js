@@ -226,6 +226,15 @@
     }
     for (i = 0; i < off.length; i++) { try { off[i].enabled = true; } catch (ex2) { /* gone */ } }
     app.endUndoGroup();
+    // like pressing U: show the keyed properties of the selected layers
+    if (done) {
+      try {
+        comp.openInViewer();
+        // collapse first (2771 = UU, twice): U on already opened properties would not show the keys alone
+        app.executeCommand(2771); app.executeCommand(2771);
+        app.executeCommand(app.findMenuCommandId('Reveal Properties with Keyframes') || app.findMenuCommandId('Reveal Properties with Animation') || 2387);
+      } catch (eU) { notes.push('reveal keys: ' + eU.message); }
+    }
     return 'OK|' + done + '|' + missing + '|' + seen.join('/') + '|' + fps + '|' + notes.join('; ') + '|' + detail;
   }
   const fs = typeof require === 'function' ? require('fs') : null, path = typeof require === 'function' ? require('path') : null;
