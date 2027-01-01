@@ -1,9 +1,9 @@
 {
-  "version": "4.5.2",
+  "version": "4.5.4",
   "notes": [
-    "SpeedX: the keyframes open right away, like pressing U"
+    "Graph background: a window to drag and zoom the picture"
   ],
   "notes_ru": [
-    "SpeedX: сразу открывает ключи, как по клавише U"
+    "Фон графика: окно, где картинку можно двигать и увеличивать"
   ]
 }

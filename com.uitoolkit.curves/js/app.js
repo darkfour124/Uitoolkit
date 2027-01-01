@@ -1419,6 +1419,14 @@
     const path = nreq('path'), f = path.join(path.dirname(SFILE), 'bg', c.name).replace(/\\/g, '/');
     return encodeURI('file:///' + f.replace(/^\/+/, '')) + '?v=' + (c.v || 0);
   }
+  // which part of the picture is shown: position 0–100 %, zoom 100–300 %
+  const BG_PLACE = [['cvBgX', 'Left / right', 0, 100, 50], ['cvBgY', 'Up / down', 0, 100, 50], ['cvBgZoom', 'Zoom', 100, 300, 100]];
+  function placeBg() {
+    const el = document.querySelector('#ceBg img, #ceBg video'); if (!el) return;
+    const [x, y, z] = BG_PLACE.map(([k, , , , d]) => store.get(k, d));
+    el.style.objectPosition = el.style.transformOrigin = `${x}% ${y}%`;
+    el.style.transform = `scale(${z / 100})`;
+  }
   function applyBg() {
     const box = document.getElementById('ceBg'); if (!box) { loadAmbient(); return; }
     const c = bgMem || store.get('cvBg', null), url = c ? bgFileUrl(c) : '';
@@ -1429,13 +1437,57 @@
     if (c.kind === 'video') { el = document.createElement('video'); el.muted = true; el.loop = true; el.autoplay = true; el.playsInline = true; el.setAttribute('muted', ''); el.src = url; try { const pr = el.play(); if (pr && pr.catch) pr.catch(() => {}); } catch { /* autoplay blocked */ } }
     else { el = document.createElement('img'); el.draggable = false; el.src = url; }
     el.addEventListener('error', () => { box.innerHTML = ''; box.parentNode.classList.remove('has-bg'); status('This file can’t be shown as a background', 'err'); });
-    box.appendChild(el); loadAmbient(); if (calmOn()) applyCalm();
+    box.appendChild(el); placeBg(); loadAmbient(); if (calmOn()) applyCalm();
   }
   function clearBackground() {
     bgMem = null;
     try { const c = store.get('cvBg', null); if (c && SFILE) { const path = nreq('path'), fs = nreq('fs'); fs.unlinkSync(path.join(path.dirname(SFILE), 'bg', c.name)); } } catch { /* already gone */ }
     store.set('cvBg', null); applyBg(); loadAmbient(); status('Background removed');
   }
+  // a window to drag the picture into place; its shape matches the graph
+  function placeDialog() {
+    const box = document.getElementById('ceBg'), src = box && box.querySelector('img, video'); if (!src) return;
+    const was = BG_PLACE.map(([k, , , , d]) => store.get(k, d));
+    let [x, y, z] = was;
+    const ratio = (box.clientWidth || 4) / (box.clientHeight || 3);
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)';
+    wrap.innerHTML = `<div style="width:min(92vw,420px,calc(70vh * ${ratio}));padding:10px;border-radius:12px;background:var(--pop);border:1px solid var(--line-2)">
+      <div style="margin-bottom:8px">Drag the picture, scroll to zoom</div>
+      <div data-view style="position:relative;overflow:hidden;border-radius:6px;cursor:move;aspect-ratio:${ratio}"></div>
+      <div class="opt-range"><span class="k">Zoom</span><input type="range" min="100" max="300" value="${z}"><b></b></div>
+      <div style="display:flex;gap:6px">${[['other', 'Other file'], ['cancel', 'Cancel'], ['ok', 'Done']].map(([k, n]) => `<button data-do="${k}" style="flex:1;justify-content:center;padding:7px;border-radius:8px;border:1px solid var(--line-2);${k === 'ok' ? 'background:var(--on);color:var(--on-ink)' : ''}">${n}</button>`).join('')}</div></div>`;
+    const view = wrap.querySelector('[data-view]'), zr = wrap.querySelector('input'), el = src.cloneNode();
+    el.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover;pointer-events:none';
+    if (el.tagName === 'VIDEO') { el.muted = true; el.loop = true; el.autoplay = true; }
+    view.appendChild(el);
+    const draw = () => {
+      el.style.objectPosition = el.style.transformOrigin = `${x}% ${y}%`; el.style.transform = `scale(${z / 100})`;
+      zr.value = z; zr.nextElementSibling.textContent = `${Math.round(z)}%`;
+    };
+    const save = (v) => { BG_PLACE.forEach(([k], i) => store.set(k, v[i])); placeBg(); wrap.remove(); };
+    zr.addEventListener('input', () => { z = Number(zr.value); draw(); });
+    view.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); z = Math.max(100, Math.min(300, z - Math.sign(e.deltaY) * 5)); draw(); });
+    view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); });
+    view.addEventListener('pointermove', (e) => {
+      if (!view.hasPointerCapture(e.pointerId)) return;
+      const W = view.clientWidth, H = view.clientHeight, nw = el.naturalWidth || el.videoWidth || W, nh = el.naturalHeight || el.videoHeight || H;
+      const fit = Math.max(W / nw, H / nh), freeX = nw * fit * z / 100 - W, freeY = nh * fit * z / 100 - H;
+      const clamp = (v) => Math.max(0, Math.min(100, v));
+      if (freeX > 0.5) x = clamp(x - e.movementX / freeX * 100);
+      if (freeY > 0.5) y = clamp(y - e.movementY / freeY * 100);
+      draw();
+    });
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-do]'); if (!b) return;
+      if (b.dataset.do === 'ok') return save([Math.round(x), Math.round(y), Math.round(z)]);
+      save(was);
+      if (b.dataset.do === 'other') pickBackground();
+    });
+    document.body.appendChild(wrap); draw();
+  }
+  // a new picture starts centered, then the window opens
+  function placeNew() { BG_PLACE.forEach(([k, , , , d]) => store.set(k, d)); placeBg(); placeDialog(); }
   function setBackgroundFile(f) {
     const kindOf = (n) => (/\.(mp4|webm|m4v|ogv)$/i.test(n) ? 'video' : 'image');
     try {
@@ -1444,7 +1496,7 @@
         const dir = path.join(path.dirname(SFILE), 'bg'); fs.mkdirSync(dir, { recursive: true });
         fs.readdirSync(dir).forEach((x) => { try { fs.unlinkSync(path.join(dir, x)); } catch { /* in use */ } });
         const name = 'background' + path.extname(f).toLowerCase(); fs.copyFileSync(f, path.join(dir, name));
-        bgMem = null; store.set('cvBg', { name, kind: kindOf(f), v: Date.now() }); applyBg(); status('Background set', 'done');
+        bgMem = null; store.set('cvBg', { name, kind: kindOf(f), v: Date.now() }); applyBg(); placeNew(); status('Background set', 'done');
       } catch { status('Could not use that file', 'err'); }
   }
   function pickBackground() {
@@ -1458,7 +1510,7 @@
       return;
     }
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,video/*,.gif';
-    inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (!f) return; bgMem = { url: URL.createObjectURL(f), kind: /^video\//.test(f.type) ? 'video' : 'image' }; applyBg(); status('Background set (until the panel is closed)', 'done'); });
+    inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (!f) return; bgMem = { url: URL.createObjectURL(f), kind: /^video\//.test(f.type) ? 'video' : 'image' }; applyBg(); placeNew(); status('Background set (until the panel is closed)', 'done'); });
     inp.click();
   }
   // everything back to how it is on a fresh install
@@ -1853,7 +1905,7 @@
         bindColorRows(p);
         $$('.theme-chip', p).forEach((ch) => ch.addEventListener('click', () => { const sw = $(`.clr[data-k="accent"] .clr-sws button[data-c="${ch.dataset.c}"]`, p); if (sw) sw.click(); $$('.theme-chip', p).forEach((x) => x.classList.toggle('on', x === ch)); }));
         $('#oColReset', p).addEventListener('click', () => { store.set('cvColors', {}); applyColors(); closePop(); status('Colors are back to default'); });
-        $('#oBg', p).addEventListener('click', () => { closePop(); pickBackground(); });
+        $('#oBg', p).addEventListener('click', () => { closePop(); if (document.querySelector('#ceBg img, #ceBg video')) placeDialog(); else pickBackground(); });
         $('#oBgOff', p).addEventListener('click', () => { closePop(); clearBackground(); });
         const dm = $('#oBgDim', p); dm.addEventListener('input', () => { store.set('cvBgDim', Number(dm.value)); $('#oBgDimV', p).textContent = `${dm.value}%`; const bx = document.getElementById('ceBg'); if (bx) bx.style.setProperty('--bgdim', String(Number(dm.value) / 100)); });
         const sl = $('#oCols', p); sl.addEventListener('input', () => setCols(Number(sl.value)));
